@@ -19,6 +19,8 @@ import {
   planTexte,
   robotsTxt,
   urlsDuPlan,
+  urlsParcModifiees,
+  lirePhotoParc,
 } from '../scripts/seo-hub.mjs';
 
 const ORIGINE = 'https://mister-guiiug.github.io';
@@ -389,4 +391,31 @@ test('llms.txt du hub : chaque application du catalogue factice, à son adresse'
   for (const app of APPS) assert.ok(txt.includes(app.description.replace(/\s+/g, ' ')), app.id);
   // Le Markdown n'interprète pas le HTML d'un nom piégé comme un lien de plus.
   assert.equal((txt.match(/^- \[/gm) ?? []).length, APPS.length);
+});
+
+test('IndexNow du parc : nouvelles URL et dates qui bougent, rien sans photo de la veille', () => {
+  const actuel = {
+    [`${ORIGINE}/miss-dice/`]: '2026-12-10',
+    [`${ORIGINE}/miss-dice/regles-du-421.html`]: '2026-12-14',
+    [`${ORIGINE}/mister-contrib/`]: '2026-11-23',
+    'https://ailleurs.example/x.html': '2026-12-14',
+  };
+  const veille = {
+    [`${ORIGINE}/miss-dice/`]: '2026-12-10',
+    [`${ORIGINE}/miss-dice/regles-du-421.html`]: '2026-11-20',
+  };
+  assert.deepEqual(urlsParcModifiees(actuel, veille, ORIGINE), [
+    `${ORIGINE}/miss-dice/regles-du-421.html`,
+    `${ORIGINE}/mister-contrib/`,
+  ]);
+  assert.deepEqual(urlsParcModifiees(actuel, null, ORIGINE), []);
+  assert.deepEqual(urlsParcModifiees(actuel, actuel, ORIGINE), []);
+});
+
+test('IndexNow du parc : la photo de la veille, ou null', async () => {
+  const rep = (ok, corps) => async () => ({ ok, json: async () => corps });
+  assert.deepEqual(await lirePhotoParc('u', { recuperer: rep(true, { a: '1' }) }), { a: '1' });
+  assert.equal(await lirePhotoParc('u', { recuperer: rep(false, null) }), null);
+  assert.equal(await lirePhotoParc('u', { recuperer: rep(true, [1]) }), null);
+  assert.equal(await lirePhotoParc('u', { recuperer: async () => { throw new Error('x'); } }), null);
 });

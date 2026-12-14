@@ -87,11 +87,14 @@ import {
   dernierLastmod,
   empreinte,
   indexDePlans,
+  FICHIER_PARC,
   lireEtatEnLigne,
+  lirePhotoParc,
   llmsTxt,
   planDeSite,
   planTexte,
   robotsTxt,
+  urlsParcModifiees,
 } from './seo-hub.mjs';
 
 const ICI = dirname(fileURLToPath(import.meta.url));
@@ -173,6 +176,7 @@ const {
   enPanne,
   pagesParApp,
   lastmodParPlan,
+  lastmodParUrl,
   imageParApp,
   iconeParApp,
   sites,
@@ -749,10 +753,27 @@ if (command) {
   copyFileSync(join(ICI, 'hub-command.js'), join(SORTIE, 'hub-command.js'));
 }
 
+// LES DATES DU PARC : la photo du jour est publiée, celle de la veille relue
+// en ligne. Les URL d'app dont le `lastmod` a bougé partent avec celles du hub,
+// en UN envoi IndexNow (voir `urlsParcModifiees`).
+const photoParc = Object.fromEntries(
+  [...lastmodParUrl.entries()].filter(([u]) => surOrigine(u)).sort(([a], [b]) => a.localeCompare(b))
+);
+const photoVeille = await lirePhotoParc(`${FAMILY_ORIGIN}/${FICHIER_PARC}`);
+const urlsParc = urlsParcModifiees(photoParc, photoVeille, FAMILY_ORIGIN);
+writeFileSync(join(SORTIE, FICHIER_PARC), `${JSON.stringify(photoParc, null, 2)}\n`, 'utf8');
+console.log(
+  photoVeille
+    ? `${FICHIER_PARC} : ${urlsParc.length} URL du parc nouvelles ou redatées.`
+    : `${FICHIER_PARC} : pas de photo précédente, rien à signaler pour le parc.`
+);
+
 // CE QUE LE JOB « PUBLIER » SIGNALERA À INDEXNOW : les pages du hub dont le
-// contenu a changé à cette construction, et elles seules (scripts/indexnow.mjs).
+// contenu a changé à cette construction, et les URL du parc redatées
+// (scripts/indexnow.mjs).
 if (process.env.GITHUB_OUTPUT) {
-  appendFileSync(process.env.GITHUB_OUTPUT, `urls-modifiees=${JSON.stringify(modifiees)}\n`);
+  const aSignaler = [...new Set([...modifiees, ...urlsParc])];
+  appendFileSync(process.env.GITHUB_OUTPUT, `urls-modifiees=${JSON.stringify(aSignaler)}\n`);
 }
 
 console.log(

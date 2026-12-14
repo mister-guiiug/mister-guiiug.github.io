@@ -236,7 +236,7 @@ export async function lireOctets(url, { essais = 3, pauseMs = 1500, recuperer = 
  */
 async function pagesDe(base) {
   const xml = await lire(`${base}sitemap.xml`);
-  if (!xml) return { pages: [], lastmod: null };
+  if (!xml) return { pages: [], lastmod: null, entrees: [] };
   const entrees = urlsDuPlan(xml);
   const lues = await Promise.all(
     entrees.map(async ({ loc }) => {
@@ -252,7 +252,7 @@ async function pagesDe(base) {
         : null;
     })
   );
-  return { pages: lues.filter(Boolean), lastmod: dernierLastmod(entrees) };
+  return { pages: lues.filter(Boolean), lastmod: dernierLastmod(entrees), entrees };
 }
 
 /** Titre annoncé par un site, ou `null`. */
@@ -378,14 +378,14 @@ export async function collecter({ compte, socle, soi, jeton, strict }) {
       if (!surOrigine(app.appUrl)) return { app, horsOrigine: true };
       const code = await statut(app.appUrl);
       if (code !== 200) {
-        return { app, code, pages: [], lastmod: null, aImage: false, icone: null };
+        return { app, code, pages: [], lastmod: null, entrees: [], aImage: false, icone: null };
       }
-      const [{ pages, lastmod }, aImage, icone] = await Promise.all([
+      const [{ pages, lastmod, entrees }, aImage, icone] = await Promise.all([
         pagesDe(app.appUrl),
         statut(`${app.appUrl}og-image.jpg`).then(c => c === 200),
         iconeDe(app.appUrl),
       ]);
-      return { app, code, pages, lastmod, aImage, icone };
+      return { app, code, pages, lastmod, entrees, aImage, icone };
     })
   );
 
@@ -394,6 +394,12 @@ export async function collecter({ compte, socle, soi, jeton, strict }) {
   const pagesParApp = new Map();
   /** URL de base d'un site → `lastmod` le plus récent de son plan de site. */
   const lastmodParPlan = new Map();
+  /**
+   * URL de chaque plan de site du parc → son `lastmod`. Le hub en garde la
+   * photo (`parc-lastmod.json`) et signale à IndexNow, en UN envoi par jour,
+   * les URL dont la date a bougé (voir `urlsParcModifiees`).
+   */
+  const lastmodParUrl = new Map();
   /**
    * id de l'app → URL distante de son og-image (1200×630), si elle répond.
    * À la publication on en écrit une miniature 640w dans `previews/<id>.jpg`
@@ -405,13 +411,14 @@ export async function collecter({ compte, socle, soi, jeton, strict }) {
    * compacte sur mobile, et le repli quand l'og-image manque.
    */
   const iconeParApp = new Map();
-  for (const { app, horsOrigine, code, pages, lastmod, aImage, icone } of sondes) {
+  for (const { app, horsOrigine, code, pages, lastmod, entrees = [], aImage, icone } of sondes) {
     if (horsOrigine) {
       console.log(`  · ${app.id.padEnd(20)} hors origine (${app.platform})`);
       continue;
     }
     pagesParApp.set(app.id, pages);
     lastmodParPlan.set(app.appUrl, lastmod);
+    for (const e of entrees) if (e.lastmod) lastmodParUrl.set(e.loc, e.lastmod);
     if (aImage) imageParApp.set(app.id, `${app.appUrl}og-image.jpg`);
     if (icone) iconeParApp.set(app.id, icone);
     console.log(
@@ -455,6 +462,7 @@ export async function collecter({ compte, socle, soi, jeton, strict }) {
   for (const { site, contenu } of lus) {
     if (contenu) {
       lastmodParPlan.set(site.base, contenu.lastmod);
+      for (const e of contenu.entrees ?? []) if (e.lastmod) lastmodParUrl.set(e.loc, e.lastmod);
       if (!site.estApp) pagesParSite.set(site.nom, contenu.pages);
     }
     sites.push(site);
@@ -518,6 +526,7 @@ export async function collecter({ compte, socle, soi, jeton, strict }) {
     enPanne,
     pagesParApp,
     lastmodParPlan,
+    lastmodParUrl,
     imageParApp,
     iconeParApp,
     sites,
