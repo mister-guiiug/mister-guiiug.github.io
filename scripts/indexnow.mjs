@@ -1,5 +1,6 @@
 /**
- * Signale à IndexNow les pages DU HUB qui viennent de changer.
+ * Signale à IndexNow les pages du hub qui viennent de changer, et depuis le
+ * 15/12/2026 celles du parc que les plans de site des apps ont redatées.
  *
  * Joué APRÈS la publication (`pages.yml`, job « Publier ») : la clé doit être
  * en ligne pour que le moteur la vérifie.
@@ -76,14 +77,13 @@ async function attendre200(url, { essais = 24, pauseMs = 10_000 } = {}) {
 }
 
 /**
- * Une page du HUB : sur l'origine, au premier niveau (`/`, `/a-propos.html`)
- * ou sous `/en/` (`/en/`, `/en/guides.html`). Les apps vivent dans leur propre
- * dossier et se signalent elles-mêmes.
+ * Une URL de l'ORIGINE : les pages du hub, et depuis le 15/12/2026 celles des
+ * apps que la construction a vues redatées (un seul envoi pour tout le parc,
+ * voir `urlsParcModifiees` dans scripts/seo-hub.mjs).
  */
 const estDuHub = u => {
   try {
-    const { origin, pathname } = new URL(u);
-    return origin === ORIGINE && /^\/(en\/)?[^/]*$/.test(pathname);
+    return new URL(u).origin === ORIGINE;
   } catch {
     return false;
   }
@@ -108,7 +108,7 @@ async function candidates() {
 
 const urls = [...new Set(await candidates())];
 const horsHub = urls.filter(u => !estDuHub(u));
-for (const u of horsHub) console.log(`  ✗ hors du hub, omise : ${u}`);
+for (const u of horsHub) console.log(`  ✗ hors de l'origine, omise : ${u}`);
 const aSignaler = urls.filter(estDuHub);
 console.log(
   `${aSignaler.length} URL du hub ${tout ? '(toutes, --tout)' : 'modifiées à cette construction'}.`

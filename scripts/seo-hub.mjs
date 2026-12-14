@@ -378,3 +378,47 @@ export function llmsTxt({ titre, resume, resumeEn, sections, optionnel = [] }) {
  */
 export const MOTIF_ROBOT =
   /googlebot|google-inspectiontool|bingbot|bingpreview|applebot|duckduckbot|yandexbot|baiduspider|gptbot|oai-searchbot|chatgpt-user|claudebot|claude-user|claude-searchbot|perplexitybot|perplexity-user|facebookexternalhit|twitterbot|linkedinbot|\b(?:bot|crawler|spider)\b|[a-z0-9](?:bot|crawler|spider)\//i;
+
+/** La photo des `lastmod` du parc, publiée à la racine par le hub. */
+export const FICHIER_PARC = 'parc-lastmod.json';
+
+/**
+ * LES URL DU PARC À SIGNALER À INDEXNOW, en un seul envoi par le hub.
+ *
+ * Relevé du 23/11/2026 : quand deux apps envoyaient leur liste à la même
+ * minute, Bing répondait 200 aux deux mais n'en gardait qu'une (miss-arcade
+ * et miss-holi-voyage, le 7/11). Le hub relit chaque jour tous les plans de
+ * site : il compare leurs `lastmod` à la photo publiée la veille et envoie,
+ * d'un coup, les URL nouvelles ou dont la date a bougé.
+ *
+ * Sans photo précédente (premier passage, fichier illisible), rien : on ne
+ * signale pas tout le parc d'un coup. Ne garde que les URL `http(s)` sous
+ * l'origine ; triées, sans doublon.
+ *
+ * @param {Record<string, string>} actuel URL → lastmod, ce jour.
+ * @param {Record<string, string> | null} precedent La photo de la veille.
+ * @param {string} origine
+ * @returns {string[]}
+ */
+export function urlsParcModifiees(actuel, precedent, origine) {
+  if (!precedent || typeof precedent !== 'object') return [];
+  return Object.keys(actuel)
+    .filter(u => u.startsWith(`${origine}/`) && /^https?:\/\//.test(u))
+    .filter(u => precedent[u] !== actuel[u])
+    .sort();
+}
+
+/**
+ * La photo de la veille, lue en ligne : un objet URL → lastmod, ou `null`
+ * (absente, illisible, injoignable). Le paramètre `?t=` contourne le CDN.
+ */
+export async function lirePhotoParc(url, { recuperer = globalThis.fetch } = {}) {
+  try {
+    const r = await recuperer(`${url}?t=${Date.now()}`, { cache: 'no-store' });
+    if (!r.ok) return null;
+    const json = await r.json();
+    return json && typeof json === 'object' && !Array.isArray(json) ? json : null;
+  } catch {
+    return null;
+  }
+}
