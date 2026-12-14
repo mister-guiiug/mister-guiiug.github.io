@@ -828,7 +828,7 @@ export function rendreAccueil(donnees) {
   // Bing SEO/GEO : titre ≥ 50 car. Le <title> reste descriptif, et le reste une
   // fois la page rendue (voir `appliqueTitre`). Le h1 dit lui aussi ce qu'est la
   // page ; la marque, « GuiiuG », reste visible au-dessus de lui.
-  const titrePage = `Les applications de ${compte} - PWA web installables hors magasin`;
+  const titrePage = `Les applications de ${compte} - PWA installables sans magasin`;
   const titrePageEn = `${compte}'s apps - installable PWAs, no app store`;
 
   const nbApps = apps.length;
