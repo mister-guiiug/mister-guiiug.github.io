@@ -55,7 +55,11 @@ export const RELEVE = {
     firebase: ['miss-ticket-pwa', 'mister-puzzle', 'mister-qowa'],
     outils: ['miss-supaboss', 'miss-supatool'],
     bureau: ['mister-quota'],
-    extensions: ['mister-no-noise', 'mister-no-prices'],
+    extensions: [
+      'mister-gamemasters-notifs',
+      'mister-no-noise',
+      'mister-no-prices',
+    ],
   },
   /**
    * Un compte est nécessaire pour s'en servir : l'écran de connexion garde
