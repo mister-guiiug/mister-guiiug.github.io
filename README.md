@@ -49,9 +49,9 @@ L'API GitHub ne sert plus qu'à trouver la dernière version publiée du socle, 
   d'infrastructure y apparaît de lui-même ;
 - la dernière version publiée d'une application de bureau, pour sa page du hub.
 
-**Le haut de l'accueil montre un extrait de Mister Contrib** : le total des
-contributions de l'année, le nombre de dépôts, et les 26 dernières semaines en
-calendrier, avec un lien vers le calendrier complet. Il est lu dans
+**Le haut de l'accueil montre un extrait de Mister Contrib** : les contributions
+et les dépôts des 12 derniers mois, et les 26 dernières semaines en calendrier,
+d'une année à l'autre s'il le faut, avec un lien vers le calendrier complet. Il est lu dans
 `/mister-contrib/donnees.json` et rendu en SVG à la construction : ni script ni
 requête chez le visiteur (`scripts/activite.mjs`). Il est posé APRÈS le calcul
 de l'empreinte de la page : le relevé quotidien ne change ni la date « Mis à

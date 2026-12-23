@@ -1,10 +1,12 @@
 /**
  * L'EXTRAIT DE MISTER CONTRIB, DANS LE HAUT DE L'ACCUEIL.
  *
- * Mister Contrib publie chaque jour `donnees.json` : les contributions de
- * l'année civile, jour par jour, toutes forges confondues et anonymisées. Le
- * hub en montre les 26 dernières semaines, avec le total de l'année et le
- * nombre de dépôts, et renvoie au calendrier complet.
+ * Mister Contrib publie chaque jour `donnees.json` : les contributions jour par
+ * jour, toutes forges confondues et anonymisées. L'année en cours est à la
+ * racine, les précédentes dans `historique`. Le hub montre les 26 dernières
+ * semaines, avec le total et les dépôts des 12 derniers mois, et renvoie au
+ * calendrier complet, qui s'ouvre sur la même période. En janvier, l'extrait
+ * passe donc d'une année à l'autre sans se vider.
  *
  * RENDU À LA CONSTRUCTION, EN SVG. Ni script ni requête chez le visiteur : la
  * politique de sécurité de l'accueil ne change pas, et l'extrait s'affiche hors
@@ -18,8 +20,8 @@
  * relevé quotidien changerait la date de l'accueil chaque jour, sans que le
  * catalogue ait bougé.
  *
- * Les niveaux sont ceux de Mister Contrib (quartiles des jours actifs de
- * l'année, `src/features/home/calendar.ts`) : la même journée a la même teinte
+ * Les niveaux sont ceux de Mister Contrib (quartiles des jours actifs de la
+ * période, `src/features/home/calendar.ts`) : la même journée a la même teinte
  * ici et dans le calendrier complet. Les semaines commencent le dimanche,
  * comme là-bas.
  */
@@ -36,26 +38,50 @@ export const NB_SEMAINES = 26;
 
 const JOUR = /^\d{4}-\d{2}-\d{2}$/;
 
+const entier = n => Number.isInteger(n) && n >= 0;
+
+/** Une année du fichier : à la racine pour celle en cours, sinon dans `historique`. */
+const anneeValide = a =>
+  Number.isInteger(a?.annee) &&
+  entier(a.contributions) &&
+  entier(a.depots) &&
+  Array.isArray(a.jours) &&
+  a.jours.length > 0 &&
+  a.jours.every(j => j && JOUR.test(j.date) && j.date.startsWith(`${a.annee}-`) && entier(j.count));
+
 /**
  * Les données lues, vérifiées, ou `null` : un fichier mal formé ne casse pas
  * la construction, l'accueil paraît sans l'extrait.
  *
+ * `annee` vaut `null` quand le total couvre les 12 derniers mois ; un relevé
+ * d'avant l'historique ne connaît que l'année civile. `du` est le premier jour
+ * que le total compte.
+ *
  * @param {unknown} brut  le JSON de `donnees.json`
- * @returns {{ genere: string, releve: string, annee: number, contributions: number,
- *   depots: number, partiel: boolean, jours: { date: string, count: number }[] } | null}
+ * @returns {{ genere: string, releve: string, du: string, annee: number | null,
+ *   contributions: number, depots: number, partiel: boolean,
+ *   jours: { date: string, count: number }[] } | null}
  */
 export function lireActivite(brut) {
   if (!brut || typeof brut !== 'object') return null;
-  const { genere, annee, contributions, depots, jours, partiel } = /** @type {any} */ (brut);
-  const entier = n => Number.isInteger(n) && n >= 0;
+  const { genere, glissant, historique = [], partiel, ...courante } = /** @type {any} */ (brut);
   if (typeof genere !== 'string' || Number.isNaN(Date.parse(genere))) return null;
-  if (!Number.isInteger(annee) || !entier(contributions) || !entier(depots)) return null;
-  if (!Array.isArray(jours) || !jours.length) return null;
-  if (!jours.every(j => j && JOUR.test(j.date) && j.date.startsWith(`${annee}-`) && entier(j.count))) {
-    return null;
-  }
+  if (!anneeValide(courante)) return null;
+  if (!Array.isArray(historique) || !historique.every(anneeValide)) return null;
+
   const releve = new Date(genere).toISOString().slice(0, 10);
-  return { genere, releve, annee, contributions, depots, partiel: partiel === true, jours };
+  const commun = { genere, releve, partiel: partiel === true };
+  if (!glissant) {
+    const { annee, contributions, depots, jours } = courante;
+    return { ...commun, du: `${annee}-01-01`, annee, contributions, depots, jours };
+  }
+  const { du, depots } = glissant;
+  if (!JOUR.test(du) || du > releve || !entier(depots)) return null;
+  const jours = [...historique, courante]
+    .flatMap(a => a.jours)
+    .filter(j => j.date >= du && j.date <= releve);
+  const contributions = jours.reduce((n, j) => n + j.count, 0);
+  return { ...commun, du, annee: null, contributions, depots, jours };
 }
 
 /** Les seuils de Mister Contrib : quartiles des jours actifs. */
@@ -75,12 +101,12 @@ const iso = d => d.toISOString().slice(0, 10);
 /**
  * Les `nbSemaines` semaines qui finissent avec celle du relevé, dimanche en
  * tête. Une case est `null` après le jour du relevé (l'avenir n'est pas
- * mesuré) et avant le 1er janvier (le fichier ne couvre que l'année).
+ * mesuré) et avant le premier jour compté.
  *
  * @returns {({ date: string, count: number, niveau: number } | null)[][]}
  */
 export function fenetre(activite, nbSemaines = NB_SEMAINES) {
-  const { jours, releve, annee } = activite;
+  const { jours, releve, du } = activite;
   const parJour = new Map(jours.map(j => [j.date, j.count]));
   const niveau = niveaux(jours);
   const debut = jourUtc(releve);
@@ -90,8 +116,7 @@ export function fenetre(activite, nbSemaines = NB_SEMAINES) {
     const semaine = [];
     for (let d = 0; d < 7; d += 1) {
       const date = iso(debut);
-      const dansLAnnee = debut.getUTCFullYear() === annee;
-      if (date > releve || !dansLAnnee) semaine.push(null);
+      if (date > releve || date < du) semaine.push(null);
       else {
         const count = parJour.get(date) ?? 0;
         semaine.push({ date, count, niveau: niveau(count) });
@@ -108,7 +133,7 @@ const LIBELLES = {
     locale: 'fr-FR',
     titre: 'Activité',
     chiffres: (c, d, a) =>
-      `<strong>${c}</strong> contributions en ${a}, dans <strong>${d}</strong> dépôts`,
+      `<strong>${c}</strong> contributions ${a ? `en ${a}` : 'sur 12 mois'}, dans <strong>${d}</strong> dépôts`,
     releve: (jour, partiel) => `${partiel ? 'Relevé partiel' : 'Relevé'} du ${jour}`,
     lien: 'Le calendrier complet',
     moins: 'Moins',
@@ -122,7 +147,7 @@ const LIBELLES = {
     locale: 'en-GB',
     titre: 'Activity',
     chiffres: (c, d, a) =>
-      `<strong>${c}</strong> contributions in ${a}, across <strong>${d}</strong> repositories`,
+      `<strong>${c}</strong> contributions in ${a ?? '12 months'}, across <strong>${d}</strong> repositories`,
     releve: (jour, partiel) => `${partiel ? 'Partial count' : 'Counted'} on ${jour}`,
     lien: 'Full calendar',
     moins: 'Less',
