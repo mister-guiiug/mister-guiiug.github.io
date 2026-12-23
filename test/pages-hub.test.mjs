@@ -431,7 +431,7 @@ function ossature(html, adresses, langue) {
     // Quelle application chaque bloc nomme : une phrase oubliée d'un côté se voit.
     apps: main
       .split(/<(?=h2|h3|p|li|dd)/)
-      .map(b => APPS.filter(a => b.includes(a.name.replace('&', '&amp;'))).map(a => a.id).join(',')),
+      .map(b => APPS.filter(a => b.includes(a.name.replaceAll('&', '&amp;'))).map(a => a.id).join(',')),
   };
 }
 
@@ -457,10 +457,14 @@ test('les deux langues disent la même chose : mêmes blocs, mêmes liens, même
 
 test('la page anglaise ne garde pas de français', () => {
   for (const [nom, , rendre] of PAIRES) {
-    const texte = rendre('en')
-      .replace(/<style>[\s\S]*?<\/style>|<script[\s\S]*?<\/script>/g, '')
-      .replace(/<a [^>]*lang="fr">Français<\/a>/, '')
-      .replace(/<[^>]+>/g, ' ');
+    const html = rendre('en');
+    // Les textes du corps, qui n'a ni script ni style ; « Français » est le
+    // lien vers l'autre langue.
+    const texte = [...html.slice(html.indexOf('<body>')).matchAll(/>([^<]+)/g)]
+      .map(m => m[1].trim())
+      .filter(t => t && t !== 'Français')
+      .join(' ');
+    assert.ok(texte.length > 1000, nom);
     const francais = texte.match(/(?<![\p{L}’])(?:les|des|une|est|sont|avec|vous|votre|vos|pour|dans|sans|ou|chez)(?!\p{L})|[àéèêçù]/giu);
     assert.deepEqual(francais, null, nom);
   }
