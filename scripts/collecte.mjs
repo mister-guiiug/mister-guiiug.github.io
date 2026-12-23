@@ -20,6 +20,7 @@ import { fileURLToPath } from 'node:url';
 import { CHEMIN_DONNEES, lireActivite } from './activite.mjs';
 import { alternatesDe } from './guides.mjs';
 import { PAGES_BUREAU } from './pages-hub.mjs';
+import { choisirProjets } from './projets.mjs';
 import { dernierLastmod, urlsDuPlan } from './seo-hub.mjs';
 
 const ICI = dirname(fileURLToPath(import.meta.url));
@@ -471,6 +472,21 @@ export async function collecter({ compte, socle, soi, jeton, strict }) {
     .filter(s => !s.estApp)
     .sort((a, b) => a.nom.localeCompare(b.nom, 'fr'));
 
+  const { projets, sansTextes, ecartes } = choisirProjets(depotsPublics, {
+    compte,
+    soi,
+    catalogue: idsCatalogue,
+  });
+  console.log(`  · autres projets : ${projets.map(p => p.id).join(', ') || 'aucun'}`);
+  if (sansTextes.length) {
+    console.warn(
+      `::warning::Sans textes dans scripts/projets.mjs, montrés avec leur description GitHub : ${sansTextes.join(', ')}.`
+    );
+  }
+  if (ecartes.length) {
+    console.log(`  · sans description ou sans licence, non montrés : ${ecartes.join(', ')}`);
+  }
+
   /**
    * Les applications de bureau qui ont une page sur le hub : elles n'ont pas de
    * site Pages, c'est leur seule présence indexable sur l'origine. Leur dernière
@@ -531,6 +547,7 @@ export async function collecter({ compte, socle, soi, jeton, strict }) {
     iconeParApp,
     sites,
     coulisses,
+    projets,
     pagesParSite,
     bureau,
     pageDeBureau,

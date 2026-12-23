@@ -974,7 +974,7 @@ a:focus-visible {
   stroke-linecap: round;
   stroke-linejoin: round;
 }
-.coulisses-intro {
+.section-intro {
   margin: 0 0 0.9rem;
   color: var(--doux);
   font-size: 0.9rem;
@@ -1509,6 +1509,7 @@ footer p:last-child {
     margin: 0;
   }
   .carte .action-guide,
+  .carte .action-source,
   .projecteur-carte .action-guide {
     display: none;
   }

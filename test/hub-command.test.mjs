@@ -110,6 +110,7 @@ const accueil = raccourci =>
     enPanne: [],
     pageDeBureau: new Map(),
     coulisses: [],
+    projets: [],
     pagesParSite: new Map(),
     raccourci,
   }).html;

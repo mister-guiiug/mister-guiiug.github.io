@@ -89,8 +89,8 @@ test('accueil : structure, une section par catégorie peuplée, une carte par ap
     [...html.matchAll(/data-cat-section="([^"]+)"/g)].map(m => m[1]),
     ['jeux', 'outils']
   );
-  // Trois apps au catalogue, plus le site des coulisses.
-  assert.equal((html.match(/<li class="carte[ "]/g) ?? []).length, 4);
+  // Trois apps au catalogue, le site des coulisses, et deux projets sans site.
+  assert.equal((html.match(/<li class="carte[ "]/g) ?? []).length, 6);
   assert.equal((html.match(/data-search="/g) ?? []).length, 3);
   // Une app de bureau mène à sa page du hub, pas à son dépôt.
   assert.match(html, /<a href="https:\/\/exemple\.github\.io\/mister-bureau\.html" class="action action-ouvrir">/);
