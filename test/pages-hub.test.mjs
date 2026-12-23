@@ -5,6 +5,7 @@
  */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { ADRESSES, adressesBureau } from '../scripts/adresses.mjs';
 import { RELEVE, appsNonRelevees, pageAPropos } from '../scripts/page-a-propos.mjs';
 import {
   JETONS,
@@ -34,12 +35,24 @@ const app = (id, name, extra = {}) => ({
   ...extra,
 });
 
+/** Les noms que l'identifiant ne donne pas : les textes les citent tels quels. */
+const NOMS = {
+  'miss-uwh': 'Miss UWH',
+  'miss-lookhouse': 'Miss LookHouse',
+  'miss-ticket-pwa': 'Miss Ticket',
+  'mister-cim10': 'Mister CIM10',
+  'mister-family-map': 'Mister FamilyMap',
+  'mister-miss-koh': 'Mister & Miss Koh',
+  'mister-molkky': 'Mister Mölkky',
+  'mister-uwh-tactic': 'Mister UWH Tactic',
+};
+
 const APPS = Object.values(RELEVE.stockage)
   .flat()
   .map(id =>
     id === 'mister-quota'
       ? app(id, 'Mister Quota', { platform: 'desktop', category: 'dev', adresse: `${ORIGINE}/mister-quota.html` })
-      : app(id, id.replace(/(^|-)(\w)/g, (_, s, c) => `${s ? ' ' : ''}${c.toUpperCase()}`))
+      : app(id, NOMS[id] ?? id.replace(/(^|-)(\w)/g, (_, s, c) => `${s ? ' ' : ''}${c.toUpperCase()}`))
   );
 
 /** Les blocs JSON-LD d'une page, parsés : un bloc invalide fait échouer le test. */
@@ -108,7 +121,10 @@ test('À propos : page statique, indexable, JSON-LD AboutPage relié à #org et 
   // Chaque app relevée est nommée, et le contact passe par les issues.
   for (const a of APPS) assert.ok(html.includes(`${a.repoUrl}/issues`), `${a.id} sans lien d’issues`);
   assert.match(html, /seulement après votre accord/);
-  assert.match(html, /Toutes les applications web sauf Mister Doc affichent un bandeau/);
+  assert.match(html, /Toutes les applications web sauf Miss Bonus Quest et Mister Doc affichent un bandeau/);
+  // Une seule date de relevé, dite une fois.
+  assert.equal(html.split('24 décembre 2026').length, 2);
+  assert.ok(!html.includes('Pas encore relevées'));
 });
 
 test('À propos : le choix de mesure se retire depuis chaque application, plus en effaçant tout', () => {
@@ -127,20 +143,11 @@ test('À propos : le choix de mesure se retire depuis chaque application, plus e
     html,
     /chacune affiche, dans ses réglages ou l’écran qui en tient lieu, une section « Mesure d’audience »/
   );
-  assert.ok(
-    html.includes(`relevé sur les sites publiés le ${RELEVE.dateRetrait}`),
-    'le retrait porte la date de SON relevé, pas celle du 29/09'
-  );
   assert.match(html, /« Retirer mon consentement » arrête la mesure d’un clic/);
   assert.match(html, /« Modifier mon choix » la repose/);
   assert.match(html, /seulement après votre accord, qui se retire d’un clic/);
   assert.doesNotMatch(html, /pour le revoir plus tôt, il faut effacer/);
-  // Depuis le relevé du 01/10/2026, sur chaque site qui offre le retrait.
-  assert.ok(
-    html.includes(
-      `Le retrait efface aussi du navigateur l’identifiant de visite de PostHog (relevé sur les sites publiés le ${RELEVE.dateOubli})`
-    )
-  );
+  assert.ok(html.includes('Le retrait efface aussi du navigateur l’identifiant de visite de PostHog.'));
 });
 
 test('À propos : l’identifiant effacé au retrait ne se dit que là où le relevé l’a vu', () => {
@@ -156,14 +163,14 @@ test('À propos : l’identifiant effacé au retrait ne se dit que là où le re
       avecIssues: new Set(),
       sponsorUrl: 'https://buymeacoffee.com/mister.guiiug',
     });
-  const phrase = `efface aussi du navigateur l’identifiant de visite de PostHog (relevé sur les sites publiés le ${RELEVE.dateOubli})`;
+  const phrase = 'efface aussi du navigateur l’identifiant de visite de PostHog.';
   const releve = RELEVE.oubliAuRetrait;
   try {
     RELEVE.oubliAuRetrait = [];
     assert.ok(!rendre().includes('efface aussi du navigateur'), 'rien de relevé, rien d’affirmé');
 
     RELEVE.oubliAuRetrait = ['mister-cim10', 'miss-dice'];
-    assert.ok(rendre().includes(`Chez Miss Dice et Mister Cim10, le retrait ${phrase}`));
+    assert.ok(rendre().includes(`Chez Miss Dice et Mister CIM10, le retrait ${phrase}`));
 
     RELEVE.oubliAuRetrait = [...RELEVE.retraitConsentement];
     assert.ok(rendre().includes(`Le retrait ${phrase}`));
@@ -219,7 +226,7 @@ test('À propos : le choix est gardé par application, l’identifiant PostHog e
   assert.match(html, /Le choix vaut pour l’application où il est fait : le retirer dans l’une ne le retire pas dans les autres\./);
   assert.ok(
     html.includes(
-      `L’identifiant de visite, lui, est commun aux applications qui mesurent : elles écrivent au même projet PostHog et le rangent sous le même nom, dans le stockage de mister-guiiug.github.io (relevé sur les sites publiés le ${RELEVE.dateProjetCommun}).`
+      `L’identifiant de visite, lui, est commun aux applications qui mesurent : elles écrivent au même projet PostHog et le rangent sous le même nom, dans le stockage de mister-guiiug.github.io.`
     )
   );
   assert.match(
@@ -347,4 +354,127 @@ test('404 : noindex, sans canonique ni Open Graph ni script, liens absolus vers 
   }
   assert.match(html, new RegExp(`href="${re(ORIGINE)}/"`));
   assert.ok(html.includes(`${ORIGINE}/mister-quota.html`));
+});
+
+// ---------------------------------------------------------------------------
+// Les deux langues
+// ---------------------------------------------------------------------------
+
+const QUOTA = APPS.find(a => a.id === 'mister-quota');
+const rendreAPropos = (langue, apps = APPS) =>
+  pageAPropos({
+    origine: ORIGINE,
+    compte: COMPTE,
+    langue,
+    imagePartage: IMAGE,
+    apps: apps.map(a => (a === QUOTA ? { ...a, adresse: `${ORIGINE}${adressesBureau(a.id)[langue]}` } : a)),
+    avecIssues: new Set(apps.map(a => a.id)),
+    sponsorUrl: 'https://buymeacoffee.com/mister.guiiug',
+  });
+const rendreQuota = (langue, version = null) =>
+  pageMisterQuota({
+    origine: ORIGINE,
+    compte: COMPTE,
+    langue,
+    app: { ...QUOTA, descriptionEn: 'AI usage tracker.' },
+    version,
+    avecIssues: new Set(['mister-quota']),
+    imagePartage: IMAGE,
+  });
+
+const PAIRES = [
+  ['À propos', ADRESSES.aPropos, rendreAPropos],
+  ['Mister Quota', adressesBureau('mister-quota'), rendreQuota],
+  [
+    'Mister Quota publié',
+    adressesBureau('mister-quota'),
+    l => rendreQuota(l, { tag: 'v0.2.0', url: 'https://example.org/v0.2.0', date: '2026-10-01' }),
+  ],
+];
+
+test('chaque page statique et sa traduction se nomment et se lient', () => {
+  for (const [nom, adresses, rendre] of PAIRES) {
+    for (const [langue, autre, mot] of [
+      ['fr', 'en', 'English'],
+      ['en', 'fr', 'Français'],
+    ]) {
+      const html = rendre(langue);
+      const de = l => re(`${ORIGINE}${adresses[l]}`);
+      assert.match(html, new RegExp(`<html lang="${langue}">`), nom);
+      assert.match(html, new RegExp(`<link rel="canonical" href="${de(langue)}" />`), nom);
+      for (const l of ['fr', 'en']) {
+        assert.match(html, new RegExp(`<link rel="alternate" hreflang="${l}" href="${de(l)}" />`), nom);
+      }
+      assert.match(html, new RegExp(`hreflang="x-default" href="${de('fr')}"`), nom);
+      assert.match(html, new RegExp(`<a href="${de(autre)}" hreflang="${autre}" lang="${autre}">${mot}</a>`), nom);
+      assert.equal(jsonLds(html)[0]['@graph'][0].inLanguage, langue, nom);
+      const t = decode(titre(html));
+      const d = decode(description(html));
+      assert.ok(t.length >= 45 && t.length <= 70, `${nom} (${langue}) : titre de ${t.length} caractères`);
+      assert.ok(d.length >= 70 && d.length <= 160, `${nom} (${langue}) : description de ${d.length} caractères`);
+    }
+  }
+});
+
+/** Le contenu d'une page, réduit à ce que les deux langues ont en commun. */
+function ossature(html, adresses, langue) {
+  const main = /<main id="contenu">([\s\S]*?)<\/main>/.exec(html)[1];
+  const neutre = href => {
+    for (const [cle, a] of Object.entries({ ...ADRESSES, soi: adresses, quota: adressesBureau('mister-quota') })) {
+      if (href === `${ORIGINE}${a[langue]}`) return `<${cle}>`;
+    }
+    return href.replace('docs.github.com/fr/', 'docs.github.com/en/');
+  };
+  return {
+    balises: [...main.matchAll(/<(h1|h2|h3|p|li|dt|dd|code|strong)\b/g)].map(m => m[1]).join(' '),
+    liens: [...main.matchAll(/href="([^"]+)"/g)].map(m => neutre(m[1])).sort(),
+    // Quelle application chaque bloc nomme : une phrase oubliée d'un côté se voit.
+    apps: main
+      .split(/<(?=h2|h3|p|li|dd)/)
+      .map(b => APPS.filter(a => b.includes(a.name.replace('&', '&amp;'))).map(a => a.id).join(',')),
+  };
+}
+
+test('les deux langues disent la même chose : mêmes blocs, mêmes liens, mêmes applications', () => {
+  for (const [nom, adresses, rendre] of PAIRES) {
+    assert.deepEqual(ossature(rendre('en'), adresses, 'en'), ossature(rendre('fr'), adresses, 'fr'), nom);
+  }
+  // Et quand une partie du relevé manque.
+  const garder = { ...RELEVE };
+  try {
+    RELEVE.retraitConsentement = garder.retraitConsentement.filter(id => id !== 'miss-dice');
+    RELEVE.oubliAuRetrait = ['mister-cim10', 'miss-genius'];
+    const [en, fr] = ['en', 'fr'].map(l => ossature(rendreAPropos(l), ADRESSES.aPropos, l));
+    assert.deepEqual(en, fr);
+  } finally {
+    Object.assign(RELEVE, garder);
+  }
+  const neuve = [...APPS, app('miss-nouvelle', 'Miss Nouvelle')];
+  const [en, fr] = ['en', 'fr'].map(l => ossature(rendreAPropos(l, neuve), ADRESSES.aPropos, l));
+  assert.deepEqual(en, fr);
+  assert.match(rendreAPropos('en', neuve), /Not surveyed yet: <a href="[^"]+">Miss Nouvelle<\/a>/);
+});
+
+test('la page anglaise ne garde pas de français', () => {
+  for (const [nom, , rendre] of PAIRES) {
+    const texte = rendre('en')
+      .replace(/<style>[\s\S]*?<\/style>|<script[\s\S]*?<\/script>/g, '')
+      .replace(/<a [^>]*lang="fr">Français<\/a>/, '')
+      .replace(/<[^>]+>/g, ' ');
+    const francais = texte.match(/(?<![\p{L}’])(?:les|des|une|est|sont|avec|vous|votre|vos|pour|dans|sans|ou|chez)(?!\p{L})|[àéèêçù]/giu);
+    assert.deepEqual(francais, null, nom);
+  }
+});
+
+test('le relevé : une application une seule fois, et un compte seulement chez Supabase', () => {
+  const ids = Object.values(RELEVE.stockage).flat();
+  assert.equal(new Set(ids).size, ids.length);
+  for (const cle of ['compteObligatoire', 'compteFacultatif']) {
+    assert.deepEqual(RELEVE[cle].filter(id => !RELEVE.stockage.supabase.includes(id)), [], cle);
+  }
+  assert.deepEqual(RELEVE.compteObligatoire.filter(id => RELEVE.compteFacultatif.includes(id)), []);
+  for (const cle of ['posthog', 'sentry', 'sessionsSentry', 'googleFonts']) {
+    assert.deepEqual(RELEVE[cle].filter(id => !ids.includes(id)), [], cle);
+  }
+  assert.match(RELEVE.date, /^\d{4}-\d{2}-\d{2}$/);
 });

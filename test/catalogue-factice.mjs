@@ -60,7 +60,10 @@ export const donneesFactices = (surcharge = {}) => ({
   soi: 'exemple.github.io',
   theme: '#2f4bd1',
   sponsorUrl: 'https://buymeacoffee.com/exemple',
-  imageEmpreinte: '0a1b2c3d',
+  images: {
+    fr: { url: `${ORIGINE}/og-image.jpg?v=0a1b2c3d`, alt: 'Les applications de exemple' },
+    en: { url: `${ORIGINE}/og-image-en.jpg?v=1b2c3d4e`, alt: 'Apps by exemple' },
+  },
   apps: APPS,
   categories: ['jeux', 'outils', 'sante'],
   libellesFr: LIBELLES_FR,
@@ -83,7 +86,7 @@ export const donneesFactices = (surcharge = {}) => ({
   iconeParApp: new Map([['mister-beta', `${ORIGINE}/mister-beta/icon-192.png`]]),
   enPanne: [],
   pageDeBureau: new Map([
-    ['mister-bureau', { app: APPS[2], chemin: '/mister-bureau.html', version: null }],
+    ['mister-bureau', { app: APPS[2], chemins: { fr: '/mister-bureau.html', en: '/en/mister-bureau.html' }, version: null }],
   ]),
   coulisses: [
     {
@@ -91,8 +94,12 @@ export const donneesFactices = (surcharge = {}) => ({
       base: `${ORIGINE}/le-socle/`,
       plan: true,
       estApp: false,
-      titre: 'Le <socle> "commun"',
-      desc: `Infrastructure ${PIEGE}`,
+      textes: {
+        nom: 'Le <socle> "commun"',
+        genre: { fr: 'Socle', en: 'Base' },
+        fr: `Infrastructure ${PIEGE}`,
+        en: 'Shared infrastructure',
+      },
     },
   ],
   projets: [

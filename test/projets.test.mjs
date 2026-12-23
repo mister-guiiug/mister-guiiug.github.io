@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { rendreAccueil } from '../scripts/accueil.mjs';
-import { TEXTES, TUS, choisirProjets } from '../scripts/projets.mjs';
+import { TEXTES, TUS, choisirProjets, textesDuSite } from '../scripts/projets.mjs';
 import { donneesFactices } from './catalogue-factice.mjs';
 
 const depot = (name, plus = {}) => ({
@@ -82,4 +82,14 @@ test('accueil : les projets ont leur section, traduite, échappée et cherchable
 test('accueil : sans projet, pas de section vide', () => {
   const { pages } = rendreAccueil(donneesFactices({ projets: [], coulisses: [] }));
   assert.doesNotMatch(pages[0].texte, /<section class="(?:projets|coulisses)"/);
+});
+
+test('coulisses : un site connu a ses textes dans les deux langues, un site neuf garde les siens', () => {
+  for (const nom of ['dev-pwa-config', 'parc-dashboard', 'pwa-starter-kit']) {
+    const t = textesDuSite({ nom, titre: 'Titre du site', desc: 'Description du dépôt' });
+    assert.ok(t.fr && t.en && t.fr !== t.en, nom);
+    assert.ok(t.genre.fr && t.genre.en, nom);
+  }
+  assert.deepEqual(textesDuSite({ nom: 'site-neuf', titre: null, desc: null }), { nom: 'site-neuf', fr: '', en: '' });
+  assert.equal(textesDuSite({ nom: 'site-neuf', titre: 'Neuf', desc: 'Un site' }).nom, 'Neuf');
 });

@@ -15,6 +15,7 @@
  */
 import { readFileSync } from 'node:fs';
 import { JETON_ACTIVITE } from './activite.mjs';
+import { ADRESSES, LANGUES, fichierDe } from './adresses.mjs';
 import { JETON_CSP } from './csp.mjs';
 import { echappe } from './echappe.mjs';
 import { entreeGuide, lienGuideDeCarte, regrouperGuides } from './guides.mjs';
@@ -39,19 +40,6 @@ const indente = (texte, n) =>
 const pose = (texte, jeton, valeur) => texte.split(jeton).join(valeur);
 
 /**
- * LES PAGES RENDUES ICI, DANS CHAQUE LANGUE. Le français reste à la racine,
- * adresse publiée depuis toujours ; l'anglais vit sous `/en/`.
- */
-export const ADRESSES = {
-  accueil: { fr: '/', en: '/en/' },
-  guides: { fr: '/guides.html', en: '/en/guides.html' },
-};
-export const LANGUES = ['fr', 'en'];
-
-/** Le fichier écrit pour une adresse : `/` → `index.html`, `/en/` → `en/index.html`. */
-export const fichierDe = chemin => (chemin.endsWith('/') ? `${chemin}index.html` : chemin).slice(1);
-
-/**
  * Les applications du catalogue sans description anglaise. Le socle la porte
  * dans `FAMILY_APPS` (`descriptionEn`, depuis sa 6.26.0) ; sans elle, la page
  * anglaise afficherait une carte en français. La construction s'arrête et les
@@ -66,10 +54,9 @@ export const appsSansDescriptionEn = apps =>
  * Un lien vers une page du hub, apparié : la traduction pose l'adresse de la
  * langue de la page (voir traduire.mjs).
  */
-const lienDePage = (ctx, page, texte, attrs = '') => {
-  const { fr, en } = ADRESSES[page];
-  return `<a href="${ctx.origine}${fr}" data-fr-href="${ctx.origine}${fr}" data-en-href="${ctx.origine}${en}"${attrs}>${texte}</a>`;
-};
+const lienDePage = (ctx, page, texte, attrs = '') => lienApparie(ctx, ADRESSES[page], texte, attrs);
+const lienApparie = (ctx, { fr, en }, texte, attrs = '') =>
+  `<a href="${ctx.origine}${fr}" data-fr-href="${ctx.origine}${fr}" data-en-href="${ctx.origine}${en}"${attrs}>${texte}</a>`;
 
 // ---------------------------------------------------------------------------
 // Données structurées — le site, son éditeur, et la liste de ses applications
@@ -109,7 +96,7 @@ const donneesStructurees = ({ origine, compte, apps, pageDeBureau, surOrigine },
         .map((a, i) => ({
           '@type': 'ListItem',
           position: i + 1,
-          url: surOrigine(a.appUrl) ? a.appUrl : `${origine}${pageDeBureau.get(a.id).chemin}`,
+          url: surOrigine(a.appUrl) ? a.appUrl : `${origine}${pageDeBureau.get(a.id).chemins[langue]}`,
           name: a.name,
         })),
     },
@@ -224,7 +211,7 @@ const visuelIcone = (icone, nom) => `
 const lienPrincipal = (ctx, app, texte, attrs) => {
   const page = ctx.pageDeBureau.get(app.id);
   return page
-    ? `<a href="${ctx.origine}${page.chemin}"${attrs}>${texte}</a>`
+    ? lienApparie(ctx, page.chemins, texte, attrs)
     : lienHorsShell(app.appUrl, texte, attrs);
 };
 
@@ -400,18 +387,28 @@ ${pastilles}
     </aside>`;
 };
 
+/** Le genre d'un projet ou d'un site (« Extension VS Code »), en étiquette. */
+const etiquetteGenre = genre =>
+  genre
+    ? ` <span class="badge" data-fr="${echappe(genre.fr)}" data-en="${echappe(genre.en)}">${echappe(genre.fr)}</span>`
+    : '';
+
 const carteCoulisse = (ctx, s) => {
+  const t = s.textes;
   // Le squelette a sa page de contenu : elle n'était liée de nulle part.
   const pages = ctx.pagesParSite.get(s.nom) ?? [];
   const lienGuide = lienGuideDeCarte(regrouperGuides(pages));
-  // Pas une application : la recherche la lit (titre, description, guides),
-  // les filtres de maturité et de plateforme non.
-  const recherche = [s.titre, s.desc, ...pages.map(p => p.titre)].join(' ').toLowerCase();
+  // Pas une application : la recherche la lit (nom, textes, guides), les
+  // filtres de maturité et de plateforme non.
+  const recherche = [s.nom, t.nom, t.fr, t.en, t.genre?.fr, t.genre?.en, ...pages.map(p => p.titre)]
+    .filter(Boolean)
+    .join(' ')
+    .toLowerCase();
   return `          <li class="carte" data-recherche="${echappe(recherche)}">
-            ${lienHorsShell(`/${s.nom}/`, '', ` class="carte-hit" aria-label="${echappe(s.titre)}"`)}
+            ${lienHorsShell(`/${s.nom}/`, '', ` class="carte-hit" aria-label="${echappe(t.nom)}"`)}
             <div class="corps">
-              <h3><span class="nom">${echappe(s.titre)}</span></h3>
-              <p>${echappe(s.desc)}</p>${
+              <h3><span class="nom">${echappe(t.nom)}</span>${etiquetteGenre(t.genre)}</h3>
+              <p data-fr="${echappe(t.fr)}" data-en="${echappe(t.en)}">${echappe(t.fr)}</p>${
                 lienGuide
                   ? `
               <p class="actions">
@@ -433,9 +430,7 @@ const carteProjet = p => {
     .filter(Boolean)
     .join(' ')
     .toLowerCase();
-  const badge = p.genre
-    ? ` <span class="badge" data-fr="${echappe(p.genre.fr)}" data-en="${echappe(p.genre.en)}">${echappe(p.genre.fr)}</span>`
-    : '';
+  const badge = etiquetteGenre(p.genre);
   const obtenir = p.lien
     ? `
                 <a href="${echappe(p.lien.url)}" class="action action-ouvrir" data-i18n="${p.lien.cle}">${echappe(p.lien.libelle)}</a>`
@@ -494,7 +489,7 @@ const groupesDeGuides = ctx =>
       entrees: ctx.coulisses.flatMap(s =>
         regrouperGuides(ctx.pagesParSite.get(s.nom) ?? []).map(guide => ({
           guide,
-          nom: nomCourt(s.titre),
+          nom: nomCourt(s.textes.nom),
           site: s.base,
         }))
       ),
@@ -609,7 +604,6 @@ const libellesClient = ctx => {
       description,
       titreGuides: `Guides pratiques des applications de ${compte}`,
       descriptionGuides: `${nbGuides} guides des applications de ${compte} : méthodes pas à pas, règles et questions fréquentes, par catégorie.`,
-      imageAlt: `Les applications de ${compte} : leurs icônes, en mosaïque`,
       skipGuides: 'Aller aux guides',
       guidesTous: 'Voir tous les guides',
       guidesRenvoi: `${nbGuides} pages de contenu des applications : méthodes pas à pas, règles et questions fréquentes.`,
@@ -696,7 +690,6 @@ const libellesClient = ctx => {
       description: descriptionEn,
       titreGuides: `Practical guides for ${compte}'s apps: methods and FAQs`,
       descriptionGuides: `${nbGuides} guides for ${compte}'s apps: step-by-step methods, rules and FAQs${enFrancais}, by category.`,
-      imageAlt: `${compte}'s apps: their icons, as a mosaic`,
       skipGuides: 'Skip to guides',
       guidesTous: 'See all guides',
       guidesRenvoi: `${nbGuides} content pages from the apps: step-by-step methods, rules and FAQs${enFrancais}.`,
@@ -762,8 +755,8 @@ const libellesClient = ctx => {
       guideEn: 'Guide',
       guides: 'Practical guides',
       guidesIntro: `Content pages from the apps: step-by-step methods, rules and FAQs${enFrancais}.`,
-      aPropos: 'About (FR)',
-      presentation: 'Overview (FR)',
+      aPropos: 'About',
+      presentation: 'Overview',
       skip: 'Skip to apps',
       installer: 'Install this catalogue',
       projecteur: 'Spotlight',
@@ -789,7 +782,8 @@ const libellesClient = ctx => {
  * @param {string} donnees.soi            le dépôt du hub (`<compte>.github.io`)
  * @param {string} donnees.theme          la couleur de thème
  * @param {string} donnees.sponsorUrl
- * @param {string} donnees.imageEmpreinte l'empreinte de `og-image.jpg`, pour son URL
+ * @param {{ fr: { url: string, alt: string }, en: { url: string, alt: string } }} donnees.images
+ *   l'image de partage de chaque langue (voir image-partage.mjs)
  * @param {object[]} donnees.apps         `FAMILY_APPS`, chacune avec sa `descriptionEn`
  *   (voir `appsSansDescriptionEn`)
  * @param {string[]} donnees.categories   `CATEGORIES`
@@ -988,10 +982,10 @@ const donneesGuides = (ctx, langue, groupes, t) => {
  * (`hreflang`, réciproques : chaque page nomme les deux), son manifeste.
  */
 function teteHtml(ctx) {
-  const { origine, compte, theme, imageEmpreinte, langue, page, titre, descriptionPage, jsonLd, css, t } = ctx;
+  const { origine, compte, theme, images, langue, page, titre, descriptionPage, jsonLd, css, t } = ctx;
   const adresses = ADRESSES[page];
   const url = `${origine}${adresses[langue]}`;
-  const image = `${origine}/og-image.jpg?v=${imageEmpreinte}`;
+  const image = images[langue].url;
   const manifeste = `${origine}${langue === 'en' ? '/en' : ''}/manifest.webmanifest`;
   return `<!doctype html>
 <html lang="${langue}" data-theme="system">
@@ -1028,7 +1022,7 @@ function teteHtml(ctx) {
     <meta property="og:image:type" content="image/jpeg" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
-    <meta property="og:image:alt" content="${echappe(t.imageAlt)}" />
+    <meta property="og:image:alt" content="${echappe(images[langue].alt)}" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="${echappe(titre)}" />
     <meta name="twitter:description" content="${echappe(descriptionPage)}" />
@@ -1156,7 +1150,7 @@ function piedHtml(ctx) {
   return `
     <footer>
       <p>
-        <a href="${origine}/a-propos.html" data-i18n="aPropos">À propos</a>${
+        ${lienDePage(ctx, 'aPropos', 'À propos', ' data-i18n="aPropos"')}${
           accueil && nbGuides
             ? `
         ·

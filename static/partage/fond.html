@@ -1,0 +1,46 @@
+<!doctype html>
+<!--
+  LE FOND DE L'IMAGE DE PARTAGE, sans ses icônes : la construction y pose la
+  mosaïque (scripts/image-partage.mjs). Aucun nombre ici : il vieillirait.
+
+  Pour refaire fond-fr.jpg et fond-en.jpg : ouvrir ce fichier dans Chromium, à
+  1200 × 630, avec `?en` pour l'anglais, et enregistrer la capture en JPEG,
+  qualité 95. Les fonds sont versionnés plutôt que dessinés à la construction :
+  le texte dépend des polices de la machine. La moitié droite, à partir de
+  x = 640, reste libre pour la mosaïque.
+-->
+<html lang="fr">
+  <meta charset="utf-8" />
+  <style>
+    * { box-sizing: border-box; margin: 0; }
+    body {
+      width: 1200px;
+      height: 630px;
+      overflow: hidden;
+      background: linear-gradient(135deg, #1e2a78 0%, #16204d 45%, #0f172a 100%);
+      color: #fff;
+      font-family: 'Segoe UI', system-ui, sans-serif;
+    }
+    main {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      width: 610px;
+      height: 630px;
+      padding: 0 0 10px 80px;
+    }
+    h1 { font-size: 57px; font-weight: 900; line-height: 1.1; letter-spacing: -0.02em; }
+    p { margin-top: 22px; font-size: 30px; font-weight: 600; line-height: 1.3; color: #cdd3ea; }
+    footer { position: absolute; left: 80px; bottom: 46px; font-size: 23px; font-weight: 600; color: #a9b4dc; }
+    [lang='en'] .fr, [lang='fr'] .en { display: none; }
+  </style>
+  <main>
+    <h1><span class="fr">Les applications de</span><span class="en">Apps by</span><br />mister-guiiug</h1>
+    <p class="fr">Des applications web gratuites, à ouvrir dans le navigateur et à installer sur son téléphone.</p>
+    <p class="en">Free web apps that open in the browser and install on your phone.</p>
+  </main>
+  <footer>mister-guiiug.github.io</footer>
+  <script>
+    if (location.search === '?en') document.documentElement.lang = 'en';
+  </script>
+</html>

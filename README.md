@@ -78,19 +78,29 @@ décrit. Les miniatures sont écrites avant le rendu, qui ne propose que ce qui
 l'a été (le WebP exige sharp, voir plus bas) ; sans miniature, la carte montre
 l'icône de l'app, lue dans son manifeste, puis son initiale. Sur mobile (sous
 40rem), les cartes passent en liste compacte : l'icône, le nom, une ligne de
-description et « Ouvrir ». L'image de partage de la
-racine reste versionnée ici : `static/og-image.jpg`, la mosaïque des icônes du
-catalogue.
+description et « Ouvrir ».
 
-Trois **pages statiques**, sans script, s'ajoutent à l'accueil
-(`scripts/pages-hub.mjs`, `scripts/page-a-propos.mjs`) :
+**L'image de partage de la racine est refaite à chaque construction**
+(`scripts/image-partage.mjs`) : la mosaïque des icônes que servent les
+applications web, posée sur un fond versionné, un par langue
+(`static/partage/fond-fr.jpg`, `fond-en.jpg`, dessinés par `fond.html`). Le fond
+ne porte aucun nombre. Mêmes icônes, même image au bit près : son empreinte
+entre dans son adresse, donc dans celle de chaque page du hub. Une icône
+illisible, ou sharp absent : l'image en ligne est reprise telle quelle.
 
-- `a-propos.html` : qui publie ces applications, pourquoi, et ce que chacune
-  fait de vos données, selon son type (relevé dans le code des apps) ;
-- `mister-quota.html` : la page de l'application de bureau, qui n'a pas de site
-  Pages ; sa carte y mène ;
-- `404.html`, en `noindex` : GitHub Pages la sert pour toute URL inconnue sous
-  la racine.
+Des **pages statiques**, sans script, s'ajoutent à l'accueil
+(`scripts/pages-hub.mjs`, `scripts/page-a-propos.mjs`), chacune en français et
+en anglais (`scripts/adresses.mjs`) :
+
+- `a-propos.html` (`en/about.html`) : qui publie ces applications, pourquoi, et
+  ce que chacune fait de vos données. Les faits sont dans `RELEVE`, sous une
+  seule date : la changer, c'est revérifier toutes les applications. Les textes
+  sont dans `a-propos-fr.mjs` et `a-propos-en.mjs`, à tenir ensemble : un test
+  compare leurs blocs, leurs liens et les applications qu'ils nomment ;
+- `mister-quota.html` (`en/mister-quota.html`) : la page de l'application de
+  bureau, qui n'a pas de site Pages ; sa carte y mène ;
+- `404.html`, en `noindex`, en français seulement : GitHub Pages la sert pour
+  toute URL inconnue sous la racine.
 
 L'éditeur est une seule entité JSON-LD, `https://mister-guiiug.github.io/#org`
 (`alternateName` « GuiiuG », `logo`, `sameAs` GitHub), la même sur toutes les
@@ -177,7 +187,7 @@ la relie à l'origine.
 
 **Rien n'est commité.** Le workflow [`pages.yml`](.github/workflows/pages.yml)
 engendre la page et ses fichiers (`index.html`, `a-propos.html`,
-`mister-quota.html`, `404.html`, `robots.txt`, `llms.txt`, `sitemap.xml`,
+`mister-quota.html`, leurs traductions sous `en/`, `404.html`, `robots.txt`, `llms.txt`, `sitemap.xml`,
 `sitemap-hub.xml`, `seo-state.json`, manifeste, service worker, page hors
 ligne, vérifications Google et Bing, clé IndexNow, miniatures, icônes, et
 `command.js` avec `hub-command.js` quand le socle publie le raccourci) au
