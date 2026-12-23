@@ -173,7 +173,7 @@ test('recherche : les guides et les coulisses portent le texte qu’elle lit', (
   assert.ok(guides.length >= 2);
   for (const li of guides) assert.match(li, /data-recherche="[^"]+"/, li);
   // Le titre, échappé : le piège du catalogue factice n'ouvre aucune balise.
-  assert.match(html, /<li class="carte" data-recherche="le &lt;socle&gt; &quot;commun&quot; infrastructure [^"]*guide du socle">/);
+  assert.match(html, /<li class="carte" data-recherche="le-socle le &lt;socle&gt; &quot;commun&quot; infrastructure [^"]*shared infrastructure socle base guide du socle">/);
   // Ni l'un ni l'autre n'est une application : le compte « n sur 21 » les ignore.
   assert.doesNotMatch(html, /<li class="(?:guide|carte)" data-recherche="[^"]*"[^>]*data-search=/);
 });

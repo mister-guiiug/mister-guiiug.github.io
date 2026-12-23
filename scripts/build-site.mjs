@@ -1,7 +1,7 @@
 /**
  * Construit le site de la racine — `index.html`, les pages statiques
- * (`a-propos.html`, `mister-quota.html`, `404.html`), `robots.txt`, `llms.txt`, l'index des
- * plans de site (`sitemap.xml`) et celui du hub (`sitemap-hub.xml`),
+ * (`a-propos.html`, `mister-quota.html`, leurs traductions sous `en/`,
+ * `404.html`), `robots.txt`, `llms.txt`, l'index des plans de site (`sitemap.xml`) et celui du hub (`sitemap-hub.xml`),
  * `seo-state.json`, le service worker et les fichiers de vérification — dans un
  * dossier de sortie (`_site` par défaut). Rien n'est commité : le workflow
  * `pages.yml` l'exécute au moment de PUBLIER, chaque nuit et à chaque fusion.
@@ -55,7 +55,6 @@
  * Restent ici les pages statiques, le manifeste, le worker, les dates et
  * l'écriture des fichiers.
  */
-import { createHash } from 'node:crypto';
 import {
   appendFileSync,
   copyFileSync,
@@ -65,13 +64,15 @@ import {
 } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { ADRESSES, appsSansDescriptionEn, rendreAccueil } from './accueil.mjs';
+import { appsSansDescriptionEn, rendreAccueil } from './accueil.mjs';
 import { collecter, lireOctets } from './collecte.mjs';
 import { JETON_ACTIVITE, activiteHtml } from './activite.mjs';
+import { ADRESSES, LANGUES, fichierDe } from './adresses.mjs';
 import { adresseApercu, versApercu } from './apercu.mjs';
 import { JETON_CSP, poserPolitique } from './csp.mjs';
 import { FICHIERS_DU_CIEL, cielSvg } from './ciel.mjs';
 import { serviceWorkerHub } from './hub-sw.mjs';
+import { FICHIERS_PARTAGE, imagesDePartage } from './image-partage.mjs';
 import { manifesteHub, problemePorteeHub } from './manifeste-hub.mjs';
 import { INDEXNOW_CLE } from './indexnow-cle.mjs';
 import { appsNonRelevees, pageAPropos } from './page-a-propos.mjs';
@@ -143,19 +144,6 @@ const VERIFICATION_GOOGLE = 'google9caf2e3f1fe44b09.html';
  * perdre la vérification.
  */
 const VERIFICATION_BING = 'C186323DB4057177900143ABD890AEC1';
-
-/**
- * L'image de partage de la racine, 1200×630 : le titre et la mosaïque des
- * icônes du catalogue. Dessinée une fois le 25/09/2026 et versionnée dans
- * `static/` ; l'empreinte de son contenu entre dans l'URL, parce que les réseaux
- * gardent une image en cache par URL. Sans elle, un lien vers le parc partagé
- * sur une messagerie sortait sans aucune image.
- */
-const IMAGE_PARTAGE = new URL('../static/og-image.jpg', import.meta.url);
-const IMAGE_EMPREINTE = createHash('sha256')
-  .update(readFileSync(IMAGE_PARTAGE))
-  .digest('hex')
-  .slice(0, 8);
 
 // ---------------------------------------------------------------------------
 // Lecture : voir scripts/collecte.mjs
@@ -286,6 +274,41 @@ console.log(
 );
 
 // ---------------------------------------------------------------------------
+// Image de partage : AVANT le rendu, son empreinte entre dans son adresse
+// ---------------------------------------------------------------------------
+
+/** Voir scripts/image-partage.mjs. Les apps web, dans l'ordre du catalogue. */
+const partage = await imagesDePartage({
+  sharp: sharpMod,
+  fonds: Object.fromEntries(
+    LANGUES.map(l => [l, readFileSync(new URL(`../static/partage/fond-${l}.jpg`, import.meta.url))])
+  ),
+  icones: await Promise.all(
+    FAMILY_APPS.filter(a => surOrigine(a.appUrl)).map(async a => ({
+      id: a.id,
+      octets: iconeParApp.has(a.id) ? await lireOctets(iconeParApp.get(a.id)) : null,
+    }))
+  ),
+  enLigne: langue => lireOctets(`${FAMILY_ORIGIN}/${FICHIERS_PARTAGE[langue]}`),
+});
+for (const l of LANGUES) {
+  const { source, empreinte: signature } = partage[l];
+  console.log(
+    `${source.startsWith('mosaïque') || !sharpMod ? '' : '::warning::'}Image de partage (${l}) : ${source}, ${signature}`
+  );
+}
+const imagePartage = {
+  fr: {
+    url: `${FAMILY_ORIGIN}/${FICHIERS_PARTAGE.fr}?v=${partage.fr.empreinte}`,
+    alt: `Les applications de ${COMPTE} : leurs icônes, en mosaïque`,
+  },
+  en: {
+    url: `${FAMILY_ORIGIN}/${FICHIERS_PARTAGE.en}?v=${partage.en.empreinte}`,
+    alt: `Apps by ${COMPTE}: their icons, as a mosaic`,
+  },
+};
+
+// ---------------------------------------------------------------------------
 // index.html : voir scripts/accueil.mjs
 // ---------------------------------------------------------------------------
 
@@ -302,7 +325,7 @@ const {
   soi: SOI,
   theme: THEME,
   sponsorUrl: SPONSOR_URL,
-  imageEmpreinte: IMAGE_EMPREINTE,
+  images: imagePartage,
   apps: FAMILY_APPS,
   categories: CATEGORIES,
   libellesFr,
@@ -370,18 +393,17 @@ for (const [nom, m] of [
 const CHEMINS_DU_HUB = [
   '/',
   '/index.html',
-  // L'anglais et l'index des guides (scripts/accueil.mjs, ADRESSES).
+  // Chaque page dans chaque langue (scripts/adresses.mjs).
   '/en/',
   '/en/index.html',
-  '/guides.html',
-  '/en/guides.html',
+  ...Object.values(ADRESSES.guides),
+  ...Object.values(ADRESSES.aPropos),
+  ...bureau.flatMap(b => Object.values(b.chemins)),
   '/en/manifest.webmanifest',
   '/offline.html',
   '/404.html',
-  '/a-propos.html',
-  ...bureau.map(b => b.chemin),
   '/manifest.webmanifest',
-  '/og-image.jpg',
+  ...Object.values(FICHIERS_PARTAGE).map(f => `/${f}`),
   '/favicon.ico',
   '/favicon.svg',
   '/favicon.png',
@@ -468,27 +490,32 @@ const offlineHtml = `<!doctype html>
 // Pages statiques du hub — sans script, voir scripts/pages-hub.mjs
 // ---------------------------------------------------------------------------
 
-const commun = {
-  origine: FAMILY_ORIGIN,
-  compte: COMPTE,
-  imagePartage: {
-    url: `${FAMILY_ORIGIN}/og-image.jpg?v=${IMAGE_EMPREINTE}`,
-    alt: `Les applications de ${COMPTE} : leurs icônes, en mosaïque`,
-  },
-};
+const commun = { origine: FAMILY_ORIGIN, compte: COMPTE };
 /** Où mène une app : son site, ou sa page du hub pour une app de bureau. */
-const adresseDe = app =>
+const adresseDe = (app, langue = 'fr') =>
   surOrigine(app.appUrl)
     ? app.appUrl
     : pageDeBureau.has(app.id)
-      ? `${FAMILY_ORIGIN}${pageDeBureau.get(app.id).chemin}`
+      ? `${FAMILY_ORIGIN}${pageDeBureau.get(app.id).chemins[langue]}`
       : app.appUrl;
 
-const aProposHtml = pageAPropos({
-  ...commun,
-  apps: FAMILY_APPS.map(a => ({ ...a, adresse: adresseDe(a) })),
-  avecIssues,
-  sponsorUrl: SPONSOR_URL,
+/** Les pages statiques, dans chaque langue. */
+const pagesStatiques = LANGUES.flatMap(langue => {
+  const page = { ...commun, langue, avecIssues, imagePartage: imagePartage[langue] };
+  return [
+    {
+      chemin: ADRESSES.aPropos[langue],
+      texte: pageAPropos({
+        ...page,
+        apps: FAMILY_APPS.map(a => ({ ...a, adresse: adresseDe(a, langue) })),
+        sponsorUrl: SPONSOR_URL,
+      }),
+    },
+    ...bureau.map(b => ({
+      chemin: b.chemins[langue],
+      texte: PAGES_BUREAU[b.app.id]({ ...page, app: b.app, version: b.version }),
+    })),
+  ];
 });
 // Une app née au catalogue après le relevé : la page la dit « pas encore
 // relevée » plutôt que de lui prêter des pratiques ; la CI le signale.
@@ -498,10 +525,6 @@ if (aRelever.length) {
     `::warning::À propos : ${aRelever.map(a => a.id).join(', ')} absente(s) du relevé des pratiques de données (scripts/page-a-propos.mjs, RELEVE).`
   );
 }
-const pagesBureauHtml = bureau.map(b => ({
-  chemin: b.chemin,
-  texte: PAGES_BUREAU[b.app.id]({ ...commun, app: b.app, version: b.version, avecIssues }),
-}));
 const html404 = page404({
   ...commun,
   apps: FAMILY_APPS.map(a => ({ nom: a.name, url: adresseDe(a) })),
@@ -559,9 +582,10 @@ const llms = llmsTxt({
     { titre: 'Guides (English)', url: `${FAMILY_ORIGIN}${ADRESSES.guides.en}` },
     {
       titre: 'À propos',
-      url: `${FAMILY_ORIGIN}/a-propos.html`,
+      url: `${FAMILY_ORIGIN}${ADRESSES.aPropos.fr}`,
       note: 'qui publie ces applications, et ce que chacune fait de vos données',
     },
+    { titre: 'About (English)', url: `${FAMILY_ORIGIN}${ADRESSES.aPropos.en}` },
     {
       titre: 'Toutes les URL du parc',
       url: `${FAMILY_ORIGIN}/sitemap.txt`,
@@ -583,8 +607,7 @@ const pagesDuPlan = [
   // L'accueil et l'index des guides, en français et en anglais : ils portent
   // la politique de l'accueil (script et styles en ligne, voir plus bas).
   ...pagesAccueil.map(p => ({ chemin: p.chemin, fichier: p.fichier, texte: p.texte, accueil: true, langue: p.langue })),
-  { chemin: '/a-propos.html', fichier: 'a-propos.html', texte: aProposHtml },
-  ...pagesBureauHtml.map(p => ({ chemin: p.chemin, fichier: p.chemin.slice(1), texte: p.texte })),
+  ...pagesStatiques.map(p => ({ ...p, fichier: fichierDe(p.chemin) })),
 ];
 const aujourdhui = new Date().toISOString().slice(0, 10);
 const { etat: etatPrecedent, statut: statutEtat } = await lireEtatEnLigne(
@@ -720,7 +743,7 @@ writeFileSync(
 // La clé IndexNow, servie à la racine : elle couvre toute l'origine (voir
 // scripts/indexnow-cle.mjs). Le fichier ne contient QUE la clé.
 writeFileSync(join(SORTIE, `${INDEXNOW_CLE}.txt`), INDEXNOW_CLE, 'utf8');
-copyFileSync(IMAGE_PARTAGE, join(SORTIE, 'og-image.jpg'));
+for (const l of LANGUES) writeFileSync(join(SORTIE, FICHIERS_PARTAGE[l]), partage[l].octets);
 // Favicon : sans lui, les robots demandent `/favicon.ico` et reçoivent un 404
 // — le premier contact de Bing avec l'origine, souvent, avant même l'accueil.
 copyFileSync(
@@ -802,6 +825,6 @@ console.log(
       .map(p => p.fichier)
       .join(', ')}, 404.html, robots.txt, llms.txt, sitemap.xml (index de ` +
     `${plansDuParc.length + 1} plans), sitemap-hub.xml (${pagesDuPlan.length} URL), seo-state.json, ` +
-    `${VERIFICATION_GOOGLE}, BingSiteAuth.xml, clé IndexNow, og-image.jpg, ` +
+    `${VERIFICATION_GOOGLE}, BingSiteAuth.xml, clé IndexNow, ${Object.values(FICHIERS_PARTAGE).join(', ')}, ` +
     `previews/ (${apercus.size}), offline.html, manifest.webmanifest, sw.js, icônes PWA`
 );

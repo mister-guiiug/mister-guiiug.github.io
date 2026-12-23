@@ -13,7 +13,9 @@
  */
 
 /**
- * Les textes, dans les deux langues. `coulisses` : c'est de l'infrastructure,
+ * Les textes, dans les deux langues. Les trois derniers dépôts ont un site
+ * Pages : leur carte y mène (voir `textesDuSite`), et ils ne passent pas par
+ * `choisirProjets`. `coulisses` : c'est de l'infrastructure,
  * rangée avec les sites de « Dans les coulisses ». `lien` : où l'obtenir, s'il
  * y a mieux que le dépôt.
  */
@@ -67,7 +69,38 @@ export const TEXTES = {
     fr: 'Donne aux assistants IA l’état du parc, en lecture seule.',
     en: 'Gives AI assistants the state of the family’s repositories, read-only.',
   },
+  'dev-pwa-config': {
+    coulisses: true,
+    nom: 'dev-pwa-config',
+    genre: { fr: 'Socle commun', en: 'Shared base' },
+    fr: 'Ce que les applications partagent : configurations, composants React et workflows réutilisables, en démonstration.',
+    en: 'What the apps share: configurations, React components and reusable workflows, on show.',
+  },
+  'parc-dashboard': {
+    coulisses: true,
+    nom: 'parc-dashboard',
+    genre: { fr: 'Tableau de bord', en: 'Dashboard' },
+    fr: 'L’état des dépôts publics : intégration continue, derniers déploiements, versions des librairies.',
+    en: 'The state of the public repositories: continuous integration, latest deployments, library versions.',
+  },
+  'pwa-starter-kit': {
+    coulisses: true,
+    nom: 'pwa-starter-kit',
+    genre: { fr: 'Squelette', en: 'Starter' },
+    fr: 'Une application web installable, entière et prête à cloner, bâtie sur le socle commun.',
+    en: 'A complete installable web app, ready to clone, built on the shared base.',
+  },
 };
+
+/**
+ * Les textes d'un site des coulisses, dans les deux langues. Un site neuf paraît
+ * avec son titre et la description de son dépôt, en français sur les deux
+ * pages, et un `::warning::` demande ses textes.
+ *
+ * @param {{ nom: string, titre: string|null, desc: string|null }} site
+ */
+export const textesDuSite = ({ nom, titre, desc }) =>
+  TEXTES[nom] ?? { nom: titre ?? nom, fr: desc ?? '', en: desc ?? '' };
 
 /** Les dépôts tus, chacun pour sa raison. */
 export const TUS = new Map([

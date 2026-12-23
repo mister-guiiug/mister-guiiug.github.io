@@ -10,7 +10,8 @@
  */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { ADRESSES, fichierDe, rendreAccueil } from '../scripts/accueil.mjs';
+import { rendreAccueil } from '../scripts/accueil.mjs';
+import { ADRESSES, fichierDe } from '../scripts/adresses.mjs';
 import { politiqueAccueil } from '../scripts/csp.mjs';
 import { manifesteHub } from '../scripts/manifeste-hub.mjs';
 import { traduire } from '../scripts/traduire.mjs';
@@ -100,6 +101,9 @@ test('la page anglaise est en anglais, la française en français', () => {
     ['Stables d’abord', 'Stable first'],
     ['Voir tous les guides', 'See all guides'],
     ['Dans les coulisses', 'Behind the scenes'],
+    ['Infrastructure &lt;', 'Shared infrastructure'],
+    ['>Présentation<', '>Overview<'],
+    ['>À propos<', '>About<'],
     ['>Jeux<', '>Games<'],
   ];
   for (const [motFr, motEn] of paires) {

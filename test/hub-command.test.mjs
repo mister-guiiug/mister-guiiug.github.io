@@ -99,7 +99,7 @@ const accueil = raccourci =>
     soi: 'exemple.github.io',
     theme: '#2f4bd1',
     sponsorUrl: 'https://buymeacoffee.com/exemple',
-    imageEmpreinte: '0a1b2c3d',
+    images: { fr: { url: '/og-image.jpg', alt: '' }, en: { url: '/og-image-en.jpg', alt: '' } },
     apps: APPS,
     categories: ['jeux'],
     libellesFr: { categories: { jeux: 'Jeux' }, maturity: {} },

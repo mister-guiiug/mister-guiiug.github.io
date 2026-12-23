@@ -18,9 +18,10 @@ import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { CHEMIN_DONNEES, lireActivite } from './activite.mjs';
+import { adressesBureau } from './adresses.mjs';
 import { alternatesDe } from './guides.mjs';
 import { PAGES_BUREAU } from './pages-hub.mjs';
-import { choisirProjets } from './projets.mjs';
+import { TEXTES, choisirProjets, textesDuSite } from './projets.mjs';
 import { dernierLastmod, urlsDuPlan } from './seo-hub.mjs';
 
 const ICI = dirname(fileURLToPath(import.meta.url));
@@ -452,7 +453,7 @@ export async function collecter({ compte, socle, soi, jeton, strict }) {
       const estApp = idsCatalogue.has(d.name);
       const [plan, titre] = await Promise.all([
         statut(`${base}sitemap.xml`).then(c => c === 200),
-        estApp ? null : titreDe(base).then(t => t ?? d.name),
+        estApp || TEXTES[d.name] ? null : titreDe(base),
       ]);
       // Le plan d'une app a déjà été lu par sa sonde.
       const contenu = plan && !lastmodParPlan.has(base) ? await pagesDe(base) : null;
@@ -470,7 +471,8 @@ export async function collecter({ compte, socle, soi, jeton, strict }) {
   }
   const coulisses = sites
     .filter(s => !s.estApp)
-    .sort((a, b) => a.nom.localeCompare(b.nom, 'fr'));
+    .sort((a, b) => a.nom.localeCompare(b.nom, 'fr'))
+    .map(s => ({ ...s, textes: textesDuSite(s) }));
 
   const { projets, sansTextes, ecartes } = choisirProjets(depotsPublics, {
     compte,
@@ -478,9 +480,10 @@ export async function collecter({ compte, socle, soi, jeton, strict }) {
     catalogue: idsCatalogue,
   });
   console.log(`  · autres projets : ${projets.map(p => p.id).join(', ') || 'aucun'}`);
-  if (sansTextes.length) {
+  const aEcrire = [...sansTextes, ...coulisses.filter(s => !TEXTES[s.nom]).map(s => s.nom)];
+  if (aEcrire.length) {
     console.warn(
-      `::warning::Sans textes dans scripts/projets.mjs, montrés avec leur description GitHub : ${sansTextes.join(', ')}.`
+      `::warning::Sans textes dans scripts/projets.mjs, montrés avec leur description GitHub : ${aEcrire.join(', ')}.`
     );
   }
   if (ecartes.length) {
@@ -499,7 +502,7 @@ export async function collecter({ compte, socle, soi, jeton, strict }) {
         const derniere = await apiOuNull(`repos/${compte}/${app.id}/releases/latest`, jeton);
         return {
           app,
-          chemin: `/${app.id}.html`,
+          chemins: adressesBureau(app.id),
           version: derniere
             ? { tag: derniere.tag_name, url: derniere.html_url, date: derniere.published_at?.slice(0, 10) ?? null }
             : null,
