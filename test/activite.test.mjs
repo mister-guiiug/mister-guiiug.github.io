@@ -59,7 +59,45 @@ test('activité : 26 semaines, dimanche en tête, rien après le relevé', () =>
   assert.equal(new Date(`${semaines[0][0].date}T00:00:00Z`).getUTCDay(), 0);
 });
 
-test('activité : en janvier, les jours de l’année précédente restent vides', () => {
+/** Le format à historique : `donnees.json` depuis le 23/12/2026. */
+function aCheval() {
+  const passee = donnees({ annee: 2026, genere: '2027-01-07T10:00:00Z' });
+  return {
+    ...donnees({ annee: 2027, genere: '2027-01-07T10:00:00Z', compte: () => 2 }),
+    depots: 1,
+    methode: 2,
+    glissant: { du: '2026-01-08', au: '2027-01-07', depots: 90 },
+    // Mister Contrib n'écrit que les jours actifs d'une année passée.
+    historique: [{ annee: 2026, contributions: passee.contributions, depots: 127, jours: passee.jours }],
+  };
+}
+
+test('activité : en janvier, l’extrait et le total passent d’une année à l’autre', () => {
+  const lue = lireActivite(aCheval());
+  // 358 jours de 2026 à 3, 7 jours de 2027 à 2.
+  assert.equal(lue.contributions, 358 * 3 + 7 * 2);
+  assert.equal(lue.depots, 90);
+  const cases = fenetre(lue).flat().filter(Boolean);
+  assert.equal(cases.length, 26 * 7 - 2);
+  assert.equal(cases[0].date, '2026-07-12');
+  assert.equal(cases.at(-1).date, '2027-01-07');
+  assert.equal(cases.find(c => c.date === '2026-12-31').count, 3);
+  assert.equal(cases.find(c => c.date === '2027-01-01').count, 2);
+
+  const nombre = l => new Intl.NumberFormat(l).format(lue.contributions);
+  const fr = activiteHtml(lue, { langue: 'fr', origine: ORIGINE });
+  const en = activiteHtml(lue, { langue: 'en', origine: ORIGINE });
+  assert.ok(fr.includes(`<strong>${nombre('fr-FR')}</strong> contributions sur 12 mois, dans <strong>90</strong> dépôts`));
+  assert.ok(en.includes(`<strong>${nombre('en-GB')}</strong> contributions in 12 months, across <strong>90</strong> repositories`));
+});
+
+test('activité : un historique mal formé est écarté, pas la construction', () => {
+  assert.equal(lireActivite({ ...aCheval(), historique: 'texte' }), null);
+  assert.equal(lireActivite({ ...aCheval(), historique: [{ annee: 2026 }] }), null);
+  assert.equal(lireActivite({ ...aCheval(), glissant: { du: 'hier', depots: 1 } }), null);
+});
+
+test('activité : un relevé sans historique garde l’année civile', () => {
   const semaines = fenetre(lireActivite(donnees({ genere: '2026-01-07T10:00:00Z' })));
   const cases = semaines.flat().filter(Boolean);
   assert.equal(cases[0].date, '2026-01-01');
