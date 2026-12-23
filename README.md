@@ -47,6 +47,12 @@ L'API GitHub ne sert plus qu'à trouver la dernière version publiée du socle, 
 - la section **« Dans les coulisses »** : les sites publiés qui ne sont pas des
   applications du catalogue. Calculée, jamais écrite à la main — un nouveau site
   d'infrastructure y apparaît de lui-même ;
+- la section **« Autres projets »** : les dépôts publics sans site ni place au
+  catalogue (extension VS Code, outil Windows, skills…). Calculée elle aussi
+  (`scripts/projets.mjs`) : un nouveau dépôt public y paraît de lui-même dès
+  qu'il a une **description et une licence**, avec sa description GitHub, et la
+  construction demande par un `::warning::` ses textes français et anglais. Ceux
+  marqués `coulisses` (générateur, serveur MCP) vont « Dans les coulisses » ;
 - la dernière version publiée d'une application de bureau, pour sa page du hub.
 
 **Le haut de l'accueil montre un extrait de Mister Contrib** : les contributions

@@ -423,6 +423,35 @@ const carteCoulisse = (ctx, s) => {
           </li>`;
 };
 
+/**
+ * Un projet sans site : sa carte mène là où on l'obtient, sinon à son dépôt.
+ * Hors de l'origine dans les deux cas : un lien ordinaire, sans `referrerpolicy`
+ * ni sortie du hub installé à prévoir (voir `lienHorsShell`).
+ */
+const carteProjet = p => {
+  const recherche = [p.id, p.nom, p.fr, p.en, p.genre?.fr, p.genre?.en]
+    .filter(Boolean)
+    .join(' ')
+    .toLowerCase();
+  const badge = p.genre
+    ? ` <span class="badge" data-fr="${echappe(p.genre.fr)}" data-en="${echappe(p.genre.en)}">${echappe(p.genre.fr)}</span>`
+    : '';
+  const obtenir = p.lien
+    ? `
+                <a href="${echappe(p.lien.url)}" class="action action-ouvrir" data-i18n="${p.lien.cle}">${echappe(p.lien.libelle)}</a>`
+    : '';
+  return `          <li class="carte" data-recherche="${echappe(recherche)}">
+            <a href="${echappe(p.lien?.url ?? p.depot)}" class="carte-hit" tabindex="-1" aria-hidden="true"></a>
+            <div class="corps">
+              <h3><span class="nom">${echappe(p.nom)}</span>${badge}</h3>
+              <p data-fr="${echappe(p.fr)}" data-en="${echappe(p.en)}">${echappe(p.fr)}</p>
+              <p class="actions">${obtenir}
+                <a href="${echappe(p.depot)}" class="action ${p.lien ? 'action-source' : 'action-ouvrir'}" data-i18n="codeSource">Code source</a>
+              </p>
+            </div>
+          </li>`;
+};
+
 // ---------------------------------------------------------------------------
 // Guides pratiques — TOUTES les pages de contenu, dans le HTML servi
 // ---------------------------------------------------------------------------
@@ -592,6 +621,9 @@ const libellesClient = ctx => {
         "Des applications web, chacune ouverte en dehors de ce catalogue. Pas de magasin, et la plupart restent utilisables hors ligne.",
       confiance: confianceFr,
       coulisses: 'Dans les coulisses',
+      projets: 'Autres projets',
+      projetsIntro: 'Des extensions, logiciels et outils open source, en dehors du catalogue.',
+      codeSource: 'Code source',
       source: 'Code source sur',
       sponsorBefore: 'Ces applications sont gratuites et open source.',
       sponsorLink: "M'offrir un café",
@@ -676,6 +708,9 @@ const libellesClient = ctx => {
         'Web apps, each one opened outside this catalogue. No app store, and most keep working offline.',
       confiance: confianceEn,
       coulisses: 'Behind the scenes',
+      projets: 'Other projects',
+      projetsIntro: 'Open-source extensions, software and tools outside the catalogue.',
+      codeSource: 'Source code',
       source: 'Source code on',
       sponsorBefore: 'These apps are free and open source.',
       sponsorLink: 'Buy me a coffee',
@@ -767,6 +802,7 @@ const libellesClient = ctx => {
  * @param {string[]} donnees.enPanne      « id (code) » des apps qui ne répondent pas
  * @param {Map<string, object>} donnees.pageDeBureau    id → page du hub d'une app de bureau
  * @param {object[]} donnees.coulisses    les sites publiés hors catalogue
+ * @param {object[]} donnees.projets      les dépôts sans site ni catalogue (voir projets.mjs)
  * @param {Map<string, object[]>} donnees.pagesParSite  nom → pages de contenu
  * @param {boolean} [donnees.raccourci]  le socle publie `command.js` : la page
  *   charge le raccourci Ctrl+K et l'annonce ; sinon ni module, ni indication
@@ -1183,6 +1219,7 @@ function pageHtml(ctx) {
     origine,
     enPanne,
     coulisses,
+    projets,
     navCats,
     nbApps,
     nbCats,
@@ -1193,6 +1230,8 @@ function pageHtml(ctx) {
     script,
     raccourci,
   } = ctx;
+  const outils = projets.filter(p => !p.coulisses);
+  const infra = projets.filter(p => p.coulisses);
   return `${teteHtml(ctx)}
   <body>${enteteHtml(ctx)}
 
@@ -1274,7 +1313,19 @@ ${
 }${sections.join('\n\n')}
 ${guidesHtml}
 ${
-  coulisses.length
+  outils.length
+    ? `
+      <section class="projets" aria-labelledby="projets">
+        <h2 id="projets" data-i18n="projets">Autres projets</h2>
+        <p class="section-intro" data-i18n="projetsIntro">Des extensions, logiciels et outils open source, en dehors du catalogue.</p>
+        <ul>
+${outils.map(carteProjet).join('\n')}
+        </ul>
+      </section>`
+    : ''
+}
+${
+  coulisses.length || infra.length
     ? `
       <section class="coulisses" aria-labelledby="coulisses">
         <h2 id="coulisses" class="coulisses-titre">
@@ -1283,9 +1334,9 @@ ${
           </span>
           <span data-i18n="coulisses">Dans les coulisses</span>
         </h2>
-        <p class="coulisses-intro" data-i18n="coulissesIntro">Infrastructure de la famille — pas des applications à installer.</p>
+        <p class="section-intro" data-i18n="coulissesIntro">Infrastructure de la famille — pas des applications à installer.</p>
         <ul>
-${coulisses.map(s => carteCoulisse(ctx, s)).join('\n')}
+${[...coulisses.map(s => carteCoulisse(ctx, s)), ...infra.map(carteProjet)].join('\n')}
         </ul>
       </section>`
     : ''

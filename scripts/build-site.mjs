@@ -181,6 +181,7 @@ const {
   iconeParApp,
   sites,
   coulisses,
+  projets,
   pagesParSite,
   bureau,
   pageDeBureau,
@@ -312,6 +313,7 @@ const {
   enPanne,
   pageDeBureau,
   coulisses,
+  projets,
   pagesParSite,
   raccourci: Boolean(command),
 });
@@ -524,18 +526,30 @@ const llms = llmsTxt({
   resume:
     `Les applications web de ${COMPTE} : des PWA gratuites et open source, qui s'ouvrent dans le navigateur et s'installent sans passer par un magasin d'applications. Une ligne par application : son nom, son adresse, ce qu'elle fait.`,
   resumeEn: `${COMPTE}'s web apps: free, open-source PWAs that open in the browser and install without an app store. One line per app: its name, its address, what it does.`,
-  sections: categoriesDuLlms.map(cat => ({
-    titre: libellesFr.categories?.[cat] ?? cat,
-    titreEn: libellesEn.categories?.[cat] ?? '',
-    apps: FAMILY_APPS.filter(a => a.category === cat)
-      .sort((a, b) => a.name.localeCompare(b.name, 'fr'))
-      .map(a => ({
-        nom: a.name,
-        url: adresseDe(a),
-        description: a.description,
-        descriptionEn: a.descriptionEn,
+  sections: [
+    ...categoriesDuLlms.map(cat => ({
+      titre: libellesFr.categories?.[cat] ?? cat,
+      titreEn: libellesEn.categories?.[cat] ?? '',
+      apps: FAMILY_APPS.filter(a => a.category === cat)
+        .sort((a, b) => a.name.localeCompare(b.name, 'fr'))
+        .map(a => ({
+          nom: a.name,
+          url: adresseDe(a),
+          description: a.description,
+          descriptionEn: a.descriptionEn,
+        })),
+    })),
+    {
+      titre: 'Autres projets',
+      titreEn: 'Other projects',
+      apps: projets.map(p => ({
+        nom: p.nom,
+        url: p.lien?.url ?? p.depot,
+        description: p.fr,
+        descriptionEn: p.en,
       })),
-  })),
+    },
+  ],
   optionnel: [
     {
       titre: 'Guides',
@@ -782,7 +796,7 @@ if (process.env.GITHUB_OUTPUT) {
 
 console.log(
   `\nÉcrit dans ${SORTIE}/ : index.html (${FAMILY_APPS.length} applications en ` +
-    `${nbSections} catégories, ${coulisses.length} en coulisses, ${nbGuides} guides), ` +
+    `${nbSections} catégories, ${coulisses.length} en coulisses, ${projets.length} autres projets, ${nbGuides} guides), ` +
     `${pagesDuPlan
       .filter(p => p.fichier !== 'index.html')
       .map(p => p.fichier)
