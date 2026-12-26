@@ -55,7 +55,31 @@ L'API GitHub ne sert plus qu'à trouver la dernière version publiée du socle, 
   marqués `coulisses` (générateur, serveur MCP) vont « Dans les coulisses » ;
 - la dernière version publiée d'une application de bureau, pour sa page du hub.
 
-**Le haut de l'accueil montre un extrait de Mister Contrib** : les contributions
+**La section « À découvrir »** ouvre le catalogue (`scripts/decouvrir.mjs`) :
+
+- **la vedette de la semaine** : les applications stables qui ont une miniature,
+  chacune son tour, du lundi au dimanche ;
+- **« Du nouveau »** : jusqu'à quatre applications créées ou enrichies depuis
+  moins de 60 jours, d'après la date de création de leur dépôt et leur dernier
+  commit `feat` (hors intendance : `seo`, `consent`, `ci`…). Un dépôt illisible
+  n'y perd que sa ligne.
+
+Elle est posée APRÈS le calcul de l'empreinte de la page, comme l'extrait de
+Mister Contrib : ni la date « Mis à jour le » ni IndexNow ne bougent avec elle.
+
+**Chaque carte dit si l'application demande un compte et si elle sert hors
+ligne** (`scripts/atouts.mjs`). Tout vient de `RELEVE`, le relevé daté de la page
+« À propos » (`scripts/page-a-propos.mjs`) ; une application qu'il ne range pas
+n'a pas d'étiquette. Le filtre « Usage » lit les mêmes.
+
+**La recherche lit aussi des mots-clés**, français et anglais, qui ne s'affichent
+pas (`scripts/mots-cles.mjs`) : « grossesse » trouve Miss Contraction. Une faute
+de frappe est tolérée quand rien ne correspond exactement. La construction
+signale par un `::warning::` une application du catalogue sans mots-clés. Le même
+module écrit la description de la page pour les moteurs : à quoi servent les
+applications, en 160 caractères au plus.
+
+**Le bas de l'accueil montre un extrait de Mister Contrib** : les contributions
 et les dépôts des 12 derniers mois, et les 26 dernières semaines en calendrier,
 d'une année à l'autre s'il le faut, avec un lien vers le calendrier complet. Il est lu dans
 `/mister-contrib/donnees.json` et rendu en SVG à la construction : ni script ni
@@ -77,8 +101,8 @@ réduite à 640 px en JPEG et en WebP dans `previews/`, avec un `alt` qui la
 décrit. Les miniatures sont écrites avant le rendu, qui ne propose que ce qui
 l'a été (le WebP exige sharp, voir plus bas) ; sans miniature, la carte montre
 l'icône de l'app, lue dans son manifeste, puis son initiale. Sur mobile (sous
-40rem), les cartes passent en liste compacte : l'icône, le nom, une ligne de
-description et « Ouvrir ».
+40rem), les cartes passent en liste compacte : l'icône, le nom, deux lignes de
+description, les étiquettes, le guide et « Ouvrir ».
 
 **L'image de partage de la racine est refaite à chaque construction**
 (`scripts/image-partage.mjs`) : la mosaïque des icônes que servent les
@@ -246,7 +270,9 @@ JPEG et WebP), installer d'abord sharp à la même version
 (`npm install --no-save --ignore-scripts sharp@0.34.4`). Sans lui, les images
 sont recopiées en taille réelle, en JPEG seulement, et les cartes ne proposent
 aucune source WebP. Un `GITHUB_TOKEN` (ou `GH_TOKEN`) dans l'environnement
-relève la limite de l'API, mais ses trois requêtes passent sans ; la
+relève la limite de l'API : la construction en fait une trentaine (une par
+application, pour « Du nouveau »), et GitHub en accorde soixante par heure sans
+jeton ; la
 construction le retire de son environnement avant d'exécuter les modules du
 catalogue.
 

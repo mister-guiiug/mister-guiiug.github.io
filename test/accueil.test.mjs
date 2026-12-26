@@ -9,6 +9,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { rendreAccueil } from '../scripts/accueil.mjs';
+import { JETON_ACTIVITE } from '../scripts/activite.mjs';
+import { JETON_DECOUVRIR } from '../scripts/decouvrir.mjs';
 import { JETONS } from '../scripts/pages-hub.mjs';
 import { ORIGINE, donneesFactices } from './catalogue-factice.mjs';
 
@@ -81,7 +83,7 @@ test('accueil : les données en ligne sont du JSON valide, sans « < » brut', (
 });
 
 test('accueil : structure, une section par catégorie peuplée, une carte par app', () => {
-  const { html, nbSections, nbGuides, featuredId, description } = rendreAccueil(donnees());
+  const { html, nbSections, nbGuides, vedetteId, description } = rendreAccueil(donnees());
   assert.match(html, /^<!doctype html>\n<html lang="fr"/);
   assert.equal((html.match(/<h1[\s>]/g) ?? []).length, 1);
   assert.equal(nbSections, 2);
@@ -96,11 +98,11 @@ test('accueil : structure, une section par catégorie peuplée, une carte par ap
   assert.match(html, /<a href="https:\/\/exemple\.github\.io\/mister-bureau\.html" class="action action-ouvrir">/);
   // Le guide de Miss Alpha est listé sur sa page ; l'accueil y renvoie.
   assert.equal(nbGuides, 1);
-  assert.match(html, /<section class="guides-renvoi" aria-labelledby="guides">/);
+  assert.match(html, /<section class="guides-renvoi" data-repere="guides" aria-labelledby="guides">/);
   assert.doesNotMatch(html, /<li class="guide"/);
-  // Aucune app au catalogue sous l'identifiant du projecteur : la première stable avec image.
-  assert.equal(featuredId, 'miss-alpha');
-  assert.match(description, /^Les applications web installables de exemple : /);
+  // La seule stable avec image.
+  assert.equal(vedetteId, 'miss-alpha');
+  assert.match(description, /^Applications web gratuites/);
   // Les dates restent des jetons : `dater` les pose après le calcul de l'empreinte.
   assert.ok(html.includes(JETONS.majFr));
 });
@@ -201,11 +203,11 @@ test('accueil : une miniature n’est proposée que si elle a été écrite', ()
 });
 
 test('accueil : sur mobile l’icône, choisie par une source media, et le projecteur en priorité', () => {
-  const html = rendreAccueil(
+  const { html, decouvrir } = rendreAccueil(
     donnees({ iconeParApp: new Map([['miss-alpha', 'https://exemple.github.io/miss-alpha/icon-192.png']]) })
-  ).html;
-  // Le projecteur (miss-alpha, première stable avec miniature) et sa carte.
-  const visuels = [...html.matchAll(/<picture>([\s\S]*?)<\/picture>/g)].map(m => m[1]);
+  );
+  // Le projecteur (miss-alpha, seule stable avec miniature) et sa carte.
+  const visuels = [...`${decouvrir.fr}${html}`.matchAll(/<picture>([\s\S]*?)<\/picture>/g)].map(m => m[1]);
   assert.equal(visuels.length, 2);
   for (const v of visuels) {
     assert.match(
@@ -256,13 +258,13 @@ test('accueil : constellation d’icônes dans le hero quand des icônes existen
   );
   assert.equal((bloc.match(/class="constellation-lien"/g) ?? []).length, 2);
   assert.doesNotMatch(bloc, /\sstyle="/, 'CSP : pas d’attribut style');
-  // Les 4 premières ne sont pas lazy ; ici 2 pastilles → aucune lazy.
-  assert.doesNotMatch(bloc, /loading="lazy"/);
-  // Entre le hero-texte et le projecteur.
+  // Masquée sur mobile, où la liste montre déjà les icônes : rien à charger d'avance.
+  assert.equal((bloc.match(/loading="lazy"/g) ?? []).length, 2);
+  // À côté du texte d'accueil, avant la recherche.
   assert.ok(
     html.indexOf('class="hero-texte"') < html.indexOf('class="constellation"') &&
-      html.indexOf('class="constellation"') < html.indexOf('class="projecteur"'),
-    'constellation entre hero et projecteur'
+      html.indexOf('class="constellation"') < html.indexOf('id="collant"'),
+    'constellation dans l’en-tête'
   );
   const style = /<style>([\s\S]*?)<\/style>/.exec(html)[1];
   assert.match(style, /@keyframes constellation-in/);
@@ -274,4 +276,53 @@ test('accueil : constellation d’icônes dans le hero quand des icônes existen
 test('accueil : pas de constellation sans icône collectée', () => {
   const { html } = rendreAccueil(donnees({ iconeParApp: new Map() }));
   assert.doesNotMatch(html, /class="constellation"/);
+});
+
+test('accueil : la recherche suit l’en-tête, l’activité et les pages techniques ferment la page', () => {
+  const { html } = rendreAccueil(donnees());
+  const ordre = ['id="chapeau"', 'id="filtre"', JETON_DECOUVRIR, 'id="compte"', 'data-cat-section="jeux"', 'id="guides"', 'id="projets"', 'id="coulisses"', JETON_ACTIVITE, '<footer>', '/dev-pwa-config/', '/parc-dashboard/'];
+  const places = ordre.map(m => html.indexOf(m));
+  assert.ok(places.every(p => p > 0), JSON.stringify(ordre.filter((_, i) => places[i] < 0)));
+  assert.deepEqual(places, [...places].sort((a, b) => a - b));
+  // Une seule phrase d'introduction, entière sur mobile.
+  assert.doesNotMatch(html, /chapeau-plus|class="confiance"/);
+});
+
+test('accueil : guides, autres projets et coulisses ont leur raccourci', () => {
+  const { html } = rendreAccueil(donnees());
+  const nav = /<nav class="sommaire"[^>]*>([\s\S]*?)<\/nav>/.exec(html)[1];
+  const liens = [...nav.matchAll(/href="#([^"]+)" data-cat="([^"]+)"/g)].map(m => [m[1], m[2]]);
+  assert.deepEqual(liens, [['cat-jeux', 'jeux'], ['cat-outils', 'outils'], ['guides', 'guides'], ['projets', 'projets'], ['coulisses', 'coulisses']]);
+  for (const r of ['guides', 'projets', 'coulisses']) {
+    assert.match(html, new RegExp(`data-repere="${r}" aria-labelledby="${r}"`), r);
+  }
+  // Sans projet ni coulisses, pas de raccourci vers rien.
+  const nue = rendreAccueil(donnees({ projets: [], coulisses: [] })).html;
+  assert.doesNotMatch(nue, /href="#(?:projets|coulisses)"/);
+});
+
+test('accueil : l’icône d’une carte sans miniature garde sa taille', () => {
+  const style = /<style>([\s\S]*?)<\/style>/.exec(rendreAccueil(donnees()).html)[1];
+  // `.carte .visuel img`, plus forte, l'étirait à toute la carte.
+  assert.doesNotMatch(style, /\.visuel img\b/);
+  assert.match(style, /\.carte \.visuel-img,\s*\.projecteur-carte \.visuel-img \{[^}]*width: 100%/);
+});
+
+test('accueil : mobile, deux lignes de description et le guide', () => {
+  const style = /<style>([\s\S]*?)<\/style>/.exec(rendreAccueil(donnees()).html)[1];
+  const mobile = style.slice(style.lastIndexOf('@media (max-width: 40rem)'));
+  assert.match(mobile, /-webkit-line-clamp: 2/);
+  assert.doesNotMatch(mobile, /white-space: nowrap;\s*text-overflow: ellipsis/);
+  assert.doesNotMatch(mobile, /\.action-guide[^{]*\{\s*display: none/);
+});
+
+test('accueil : aucune carte transparente, le ciel ne traverse pas le texte', () => {
+  const style = /<style>([\s\S]*?)<\/style>/.exec(rendreAccueil(donnees()).html)[1];
+  assert.match(style, /\.coulisses \.carte \{\s*background: var\(--fond\);/);
+});
+
+test('accueil : l’image de la vedette reste dans sa colonne', () => {
+  const style = /<style>([\s\S]*?)<\/style>/.exec(rendreAccueil(donnees()).html)[1];
+  // Étirée en hauteur avec un rapport imposé, elle s'élargissait sous le texte.
+  assert.match(style, /\*\/\s*\.projecteur-carte \.visuel \{[^}]*aspect-ratio: auto/);
 });

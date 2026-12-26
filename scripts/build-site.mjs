@@ -45,7 +45,7 @@
  *
  * Usage : node scripts/build-site.mjs [dossier-de-sortie]
  * Un `GITHUB_TOKEN` (ou `GH_TOKEN`) dans l'environnement relève la limite de
- * l'API ; sans lui, ses quelques requêtes passent quand même.
+ * l'API (soixante requêtes par heure sans lui, une trentaine par construction).
  *
  * TROIS COUCHES. Ce fichier orchestre ; il ne lit ni ne met en page :
  *   - `collecte.mjs` lit le réseau (API GitHub, catalogue du socle, sondes) ;
@@ -71,10 +71,12 @@ import { ADRESSES, LANGUES, fichierDe } from './adresses.mjs';
 import { adresseApercu, versApercu } from './apercu.mjs';
 import { JETON_CSP, poserPolitique } from './csp.mjs';
 import { FICHIERS_DU_CIEL, cielSvg } from './ciel.mjs';
+import { JETON_DECOUVRIR, nouveautesDuParc, semaineDe } from './decouvrir.mjs';
 import { serviceWorkerHub } from './hub-sw.mjs';
 import { FICHIERS_PARTAGE, imagesDePartage } from './image-partage.mjs';
 import { manifesteHub, problemePorteeHub } from './manifeste-hub.mjs';
 import { INDEXNOW_CLE } from './indexnow-cle.mjs';
+import { appsSansMotsCles } from './mots-cles.mjs';
 import { appsNonRelevees, pageAPropos } from './page-a-propos.mjs';
 import {
   JETONS,
@@ -174,9 +176,12 @@ const {
   bureau,
   pageDeBureau,
   activite,
+  creation,
+  derniereFonction,
 } = await collecter({ compte: COMPTE, socle: SOCLE, soi: SOI, jeton: JETON, strict });
 
 const surOrigine = url => url.startsWith(`${FAMILY_ORIGIN}/`);
+const aujourdhui = new Date().toISOString().slice(0, 10);
 
 // Le raccourci Ctrl+K n'existe que si le socle publie `command.js` à cette
 // étiquette (voir `texteCommandDuSocle`). Sinon, la page se construit sans lui.
@@ -316,10 +321,13 @@ const {
   pages: pagesAccueil,
   description,
   descriptionEn,
-  featuredId,
+  decouvrir,
+  vedetteId,
   nbSections,
   nbGuides,
 } = rendreAccueil({
+  semaine: semaineDe(aujourdhui),
+  nouveautes: nouveautesDuParc({ apps: FAMILY_APPS, creation, derniere: derniereFonction, aujourdhui }),
   origine: FAMILY_ORIGIN,
   compte: COMPTE,
   soi: SOI,
@@ -442,10 +450,10 @@ const sw = serviceWorkerHub({
   // faire échouer l'installation.
   extras: sousChemin([
     ...Object.values(FICHIERS_DU_CIEL).map(f => `/${f}`),
-    ...(featuredId && apercus.has(featuredId)
+    ...(vedetteId && apercus.has(vedetteId)
       ? [
-          `/previews/${featuredId}.jpg`,
-          ...(apercus.get(featuredId).webp ? [`/previews/${featuredId}.webp`] : []),
+          `/previews/${vedetteId}.jpg`,
+          ...(apercus.get(vedetteId).webp ? [`/previews/${vedetteId}.webp`] : []),
         ]
       : []),
   ]),
@@ -524,6 +532,14 @@ if (aRelever.length) {
   console.log(
     `::warning::À propos : ${aRelever.map(a => a.id).join(', ')} absente(s) du relevé des pratiques de données (scripts/page-a-propos.mjs, RELEVE).`
   );
+}
+{
+  const sansMots = appsSansMotsCles(FAMILY_APPS);
+  if (sansMots.length) {
+    console.log(
+      `::warning::Recherche : ${sansMots.join(', ')} sans mots-clés (scripts/mots-cles.mjs, MOTS_CLES).`
+    );
+  }
 }
 const html404 = page404({
   ...commun,
@@ -609,7 +625,6 @@ const pagesDuPlan = [
   ...pagesAccueil.map(p => ({ chemin: p.chemin, fichier: p.fichier, texte: p.texte, accueil: true, langue: p.langue })),
   ...pagesStatiques.map(p => ({ ...p, fichier: fichierDe(p.chemin) })),
 ];
-const aujourdhui = new Date().toISOString().slice(0, 10);
 const { etat: etatPrecedent, statut: statutEtat } = await lireEtatEnLigne(
   `${FAMILY_ORIGIN}/seo-state.json`
 );
@@ -661,15 +676,18 @@ const planTxt = planTexte(
 
 /**
  * Les pages, datées : le jeton cède la place au jour de leur dernier changement.
- * L'accueil reçoit ensuite l'extrait de Mister Contrib, hors de son empreinte :
- * le relevé quotidien ne change ni sa date ni ses signalements (activite.mjs).
+ * L'accueil reçoit ensuite, hors de son empreinte, l'extrait de Mister Contrib
+ * et la section « À découvrir » : ni le relevé quotidien, ni la vedette de la
+ * semaine ne changent sa date ou ses signalements (activite.mjs, decouvrir.mjs).
  */
 const pagesDatees = pagesDuPlan.map(p => ({
   ...p,
-  texte: dater(p.texte, lastmodDe(p.chemin)).replaceAll(
-    JETON_ACTIVITE,
-    p.accueil ? activiteHtml(activite, { langue: p.langue, origine: FAMILY_ORIGIN }) : ''
-  ),
+  // Des fonctions, pas des chaînes : un « $& » d'une description n'est pas un motif.
+  texte: dater(p.texte, lastmodDe(p.chemin))
+    .replaceAll(JETON_ACTIVITE, () =>
+      p.accueil ? activiteHtml(activite, { langue: p.langue, origine: FAMILY_ORIGIN }) : ''
+    )
+    .replaceAll(JETON_DECOUVRIR, () => (p.accueil ? decouvrir[p.langue] : '')),
 }));
 
 /**
@@ -690,8 +708,8 @@ for (const p of pagesDatees) {
 }
 
 for (const { fichier, texte } of [...pagesDatees, { fichier: '404.html', texte: html404 }]) {
-  if ([...Object.values(JETONS), JETON_ACTIVITE].some(j => texte.includes(j))) {
-    throw new Error(`${fichier} : un jeton de date n'a pas été remplacé`);
+  if ([...Object.values(JETONS), JETON_ACTIVITE, JETON_DECOUVRIR].some(j => texte.includes(j))) {
+    throw new Error(`${fichier} : un jeton n'a pas été remplacé`);
   }
   if (texte.includes(JETON_CSP)) {
     throw new Error(`${fichier} : la politique de sécurité n'a pas été posée`);

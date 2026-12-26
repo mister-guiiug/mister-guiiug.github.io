@@ -1,7 +1,7 @@
 (function () {
   // LES LIBELLÉS DE LA PAGE, DANS SA LANGUE. La page arrive traduite (voir
   // scripts/traduire.mjs) : le script ne garde que ce qui change après coup —
-  // le compte filtré, « Réduire », la mention « nouvel onglet », le titre de la
+  // le compte filtré, la mention « nouvel onglet », le titre de la
   // fenêtre installée.
   var T = __HUB_I18N__;
   var HASARD = __HUB_HASARD__;
@@ -17,6 +17,9 @@
   var haut = document.getElementById('haut');
   var maturityFilter = '';
   var platformFilter = '';
+  var usageFilter = '';
+  // Rien d'exact : les cartes montrées sont des résultats proches.
+  var approche = false;
   var sortMode = 'stable';
   var activeCat = '';
   var deferredPrompt = null;
@@ -117,6 +120,7 @@
     pose('q', filtre ? filtre.value.trim() : '');
     pose('m', maturityFilter);
     pose('p', platformFilter);
+    pose('u', usageFilter);
     pose('sort', sortMode !== 'stable' ? sortMode : '');
     pose('cat', activeCat);
     var qs = p.toString();
@@ -145,10 +149,10 @@
         if (!carte.hidden) visible += 1;
       });
       var q = filtre ? filtre.value.trim() : '';
-      var filtered = q !== '' || maturityFilter !== '' || platformFilter !== '';
+      var filtered = q !== '' || maturityFilter !== '' || platformFilter !== '' || usageFilter !== '';
       if (compte) {
         compte.textContent = filtered
-          ? t.compteFiltre.replace('{n}', String(visible))
+          ? (approche && visible ? t.compteProche : t.compteFiltre).replace('{n}', String(visible))
           : t.compte;
       }
       if (vide) vide.setAttribute('data-visible', filtered && visible === 0 ? '1' : '0');
@@ -190,29 +194,90 @@
       .replace(/[\u0300-\u036f]/g, '');
   }
 
+  /**
+   * Un mot est-il dans le texte ? Trois lettres au plus : il doit COMMENCER un
+   * mot (« ia » trouvait « spéciales »). Au-delà, n'importe où ; un pluriel
+   * trouve le singulier.
+   */
+  function contient(texte, mot) {
+    if (mot.length <= 3) {
+      return (' ' + texte.replace(/[^a-z0-9]+/g, ' ')).indexOf(' ' + mot) !== -1;
+    }
+    if (texte.indexOf(mot) !== -1) return true;
+    return mot.length > 4 && /[sx]$/.test(mot) && texte.indexOf(mot.slice(0, -1)) !== -1;
+  }
+
+  /** Le nombre de lettres à changer, ajouter ou ôter pour passer de a à b. */
+  function distance(a, b) {
+    var avant = [];
+    for (var j = 0; j <= b.length; j += 1) avant[j] = j;
+    for (var i = 1; i <= a.length; i += 1) {
+      var ligne = [i];
+      for (var k = 1; k <= b.length; k += 1) {
+        ligne[k] = Math.min(
+          avant[k] + 1,
+          ligne[k - 1] + 1,
+          avant[k - 1] + (a[i - 1] === b[k - 1] ? 0 : 1)
+        );
+      }
+      avant = ligne;
+    }
+    return avant[b.length];
+  }
+
+  /** Une faute de frappe tolérée, deux à partir de huit lettres ; aucune sous cinq. */
+  function proche(texte, mot) {
+    if (mot.length < 5) return false;
+    var tolerance = mot.length >= 8 ? 2 : 1;
+    return texte.split(/[^a-z0-9]+/).some(function (candidat) {
+      return (
+        candidat.length >= 4 &&
+        Math.abs(candidat.length - mot.length) <= tolerance &&
+        distance(candidat, mot) <= tolerance
+      );
+    });
+  }
+
   /** Chaque mot cherché, dans n'importe quel ordre : « timer contraction » trouve Miss Contraction. */
-  function correspond(el, attribut, mots) {
+  function correspond(el, attribut, mots, tolerant) {
     var texte = plie(el.getAttribute(attribut));
     return mots.every(function (mot) {
-      return texte.indexOf(mot) !== -1;
+      return contient(texte, mot) || (tolerant === true && proche(texte, mot));
     });
   }
 
   function applyFilters() {
     var mots = plie(filtre ? filtre.value : '').split(/\s+/).filter(Boolean);
-    document.querySelectorAll('main .carte[data-search]').forEach(function (carte) {
-      var textOk = correspond(carte, 'data-search', mots);
+    var cartes = Array.prototype.slice.call(document.querySelectorAll('main .carte[data-search]'));
+    // Les guides et les coulisses ne sont pas des applications : ni maturité
+    // ni plateforme, mais le texte cherché les concerne autant. Ils restaient
+    // tous affichés sous une recherche qui ne trouvait qu'une application.
+    var autres = Array.prototype.slice.call(document.querySelectorAll('main [data-recherche]'));
+    var trouve = function (tolerant) {
+      return (
+        cartes.some(function (el) { return correspond(el, 'data-search', mots, tolerant); }) ||
+        autres.some(function (el) { return correspond(el, 'data-recherche', mots, tolerant); })
+      );
+    };
+    // Une faute n'est cherchée que si rien ne correspond exactement.
+    approche = mots.length > 0 && !trouve(false) && trouve(true);
+    cartes.forEach(function (carte) {
+      var textOk = correspond(carte, 'data-search', mots, approche);
       var mat = carte.getAttribute('data-maturity') || '';
       var matOk = maturityFilter === '' || mat === maturityFilter;
       var plat = carte.getAttribute('data-platform') || '';
       var platOk = platformFilter === '' || plat === platformFilter;
-      carte.hidden = !(textOk && matOk && platOk);
+      var usages = (carte.getAttribute('data-atouts') || '').split(' ');
+      var usageOk = usageFilter === '' || usages.indexOf(usageFilter) !== -1;
+      carte.hidden = !(textOk && matOk && platOk && usageOk);
     });
-    // Les guides et les coulisses ne sont pas des applications : ni maturité
-    // ni plateforme, mais le texte cherché les concerne autant. Ils restaient
-    // tous affichés sous une recherche qui ne trouvait qu'une application.
-    document.querySelectorAll('main [data-recherche]').forEach(function (el) {
-      el.hidden = !correspond(el, 'data-recherche', mots);
+    autres.forEach(function (el) {
+      el.hidden = !correspond(el, 'data-recherche', mots, approche);
+    });
+    // Sous une recherche ou un filtre, les résultats d'abord : ni vedette, ni activité.
+    var filtree = mots.length > 0 || maturityFilter !== '' || platformFilter !== '' || usageFilter !== '';
+    document.querySelectorAll('.decouvrir, .activite').forEach(function (el) {
+      el.hidden = filtree;
     });
     // Un groupe de guides, puis une section, sans rien de visible disparaît.
     document.querySelectorAll('main > section, main .guides-groupe').forEach(function (sec) {
@@ -230,6 +295,10 @@
     if (filtre) filtre.value = '';
     maturityFilter = '';
     platformFilter = '';
+    usageFilter = '';
+    document.querySelectorAll('[data-usage-filter]').forEach(function (btn) {
+      btn.setAttribute('aria-pressed', btn.getAttribute('data-usage-filter') === '' ? 'true' : 'false');
+    });
     document.querySelectorAll('[data-maturity-filter]').forEach(function (btn) {
       btn.setAttribute('aria-pressed', btn.getAttribute('data-maturity-filter') === '' ? 'true' : 'false');
     });
@@ -238,6 +307,18 @@
     });
     applyFilters();
     if (filtre) filtre.focus();
+  }
+
+  /** Le titre où mène un raccourci : une catégorie, ou une section qui n'en est pas une. */
+  function cibleDe(cle) {
+    var titre = document.getElementById('cat-' + cle);
+    if (titre) return titre;
+    var sections = Array.prototype.slice.call(document.querySelectorAll('[data-repere]'));
+    return (
+      sections.filter(function (sec) {
+        return sec.getAttribute('data-repere') === cle;
+      })[0] || null
+    );
   }
 
   function readUrl() {
@@ -262,6 +343,15 @@
         );
       });
     }
+    if (p.has('u')) {
+      usageFilter = p.get('u') || '';
+      document.querySelectorAll('[data-usage-filter]').forEach(function (btn) {
+        btn.setAttribute(
+          'aria-pressed',
+          (btn.getAttribute('data-usage-filter') || '') === usageFilter ? 'true' : 'false'
+        );
+      });
+    }
     if (p.has('sort') && (p.get('sort') === 'az' || p.get('sort') === 'stable')) {
       sortMode = p.get('sort');
       document.querySelectorAll('[data-sort]').forEach(function (btn) {
@@ -270,10 +360,10 @@
       applySort();
     }
     applyFilters();
-    if (maturityFilter || platformFilter || sortMode !== 'stable') setFiltresOpen(true);
+    if (maturityFilter || platformFilter || usageFilter || sortMode !== 'stable') setFiltresOpen(true);
     if (p.has('cat')) {
       activeCat = p.get('cat') || '';
-      var target = document.getElementById('cat-' + activeCat);
+      var target = cibleDe(activeCat);
       if (target) {
         setTimeout(function () {
           defileVers(target);
@@ -359,6 +449,15 @@
       applyFilters();
     });
   });
+  document.querySelectorAll('[data-usage-filter]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      usageFilter = btn.getAttribute('data-usage-filter') || '';
+      document.querySelectorAll('[data-usage-filter]').forEach(function (b) {
+        b.setAttribute('aria-pressed', b === btn ? 'true' : 'false');
+      });
+      applyFilters();
+    });
+  });
   document.querySelectorAll('[data-sort]').forEach(function (btn) {
     btn.addEventListener('click', function () {
       sortMode = btn.getAttribute('data-sort') || 'stable';
@@ -395,7 +494,7 @@
 
   function syncFiltresBadge() {
     if (!filtresToggle) return;
-    var n = (maturityFilter ? 1 : 0) + (platformFilter ? 1 : 0) + (sortMode !== 'stable' ? 1 : 0);
+    var n = (maturityFilter ? 1 : 0) + (platformFilter ? 1 : 0) + (usageFilter ? 1 : 0) + (sortMode !== 'stable' ? 1 : 0);
     if (n) filtresToggle.setAttribute('data-count', String(n));
     else filtresToggle.removeAttribute('data-count');
     if (filtresBadge) filtresBadge.textContent = n ? String(n) : '';
@@ -423,23 +522,7 @@
     });
   }
 
-  var chapeauPlus = document.getElementById('chapeau-plus');
   var chapeau = document.getElementById('chapeau');
-  if (chapeauPlus && chapeau) {
-    if (loadUi('hub-chapeau') === '1') {
-      chapeau.classList.add('is-open');
-      chapeauPlus.setAttribute('aria-expanded', 'true');
-      chapeauPlus.textContent = T.enSavoirMoins;
-    }
-    chapeauPlus.addEventListener('click', function () {
-      var open = !chapeau.classList.contains('is-open');
-      chapeau.classList.toggle('is-open', open);
-      chapeauPlus.setAttribute('aria-expanded', open ? 'true' : 'false');
-      chapeauPlus.textContent = open ? T.enSavoirMoins : T.enSavoirPlus;
-      saveUi('hub-chapeau', open ? '1' : '0');
-    });
-  }
-
   var hasardBtn = document.getElementById('hasard');
   if (hasardBtn && HASARD && HASARD.length) {
     hasardBtn.addEventListener('click', function () {
@@ -457,26 +540,44 @@
     }
   });
 
+  /**
+   * La section à allumer dans la barre : la première, dans l'ordre de la page,
+   * qui touche la bande observée. Aucune : tout s'éteint (« Dev » restait
+   * allumé jusqu'au bas de la page).
+   */
+  function courante(ordre, vues) {
+    for (var i = 0; i < ordre.length; i += 1) {
+      if (vues[ordre[i]]) return ordre[i];
+    }
+    return null;
+  }
+
   if ('IntersectionObserver' in window) {
     var links = Array.prototype.slice.call(document.querySelectorAll('.sommaire a[data-cat]'));
     var map = {};
     links.forEach(function (a) {
       map[a.getAttribute('data-cat')] = a;
     });
+    var sections = Array.prototype.slice.call(document.querySelectorAll('[data-cat-section], [data-repere]'));
+    var cle = function (sec) {
+      return sec.getAttribute('data-cat-section') || sec.getAttribute('data-repere');
+    };
+    var ordre = sections.map(cle);
+    var vues = {};
     var observer = new IntersectionObserver(
       function (entries) {
         entries.forEach(function (entry) {
-          if (!entry.isIntersecting) return;
-          var id = entry.target.getAttribute('data-cat-section');
-          links.forEach(function (a) {
-            a.removeAttribute('aria-current');
-          });
-          if (map[id]) map[id].setAttribute('aria-current', 'true');
+          vues[cle(entry.target)] = entry.isIntersecting;
+        });
+        var active = courante(ordre, vues);
+        links.forEach(function (a) {
+          if (active && a === map[active]) a.setAttribute('aria-current', 'true');
+          else a.removeAttribute('aria-current');
         });
       },
       { rootMargin: '-20% 0px -65% 0px', threshold: 0 }
     );
-    document.querySelectorAll('[data-cat-section]').forEach(function (sec) {
+    sections.forEach(function (sec) {
       observer.observe(sec);
     });
   }

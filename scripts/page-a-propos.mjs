@@ -119,6 +119,26 @@ export const RELEVE = {
    */
   compteFacultatif: ['miss-bonus-quest', 'miss-holi-voyage', 'mister-miss-koh', 'mister-uwh-tactic'],
   /**
+   * L'essentiel marche sans réseau : l'étiquette « Hors ligne » des cartes de
+   * l'accueil (atouts.mjs). Relevé SUR LES SITES PUBLIÉS le 26/12/2026 :
+   * ouverte, puis rechargée réseau coupé, l'app garde sa fonction principale.
+   * S'ouvrir ne suffit pas : mister-doc ou miss-uwh s'ouvrent aussi, sur leur
+   * connexion ; mister-family-map et mister-miss-koh ne montrent que ce qui a
+   * déjà été consulté.
+   */
+  horsLigne: [
+    'miss-arcade',
+    'miss-badminton',
+    'miss-contraction',
+    'miss-devises',
+    'miss-dice',
+    'miss-genius',
+    'mister-cim10',
+    'mister-footcoach',
+    'mister-molkky',
+    'mister-uwh-tactic',
+  ],
+  /**
    * Clé PostHog posée au déploiement : le bandeau de consentement s'affiche.
    * mister-doc et miss-bonus-quest n'en ont pas.
    */
