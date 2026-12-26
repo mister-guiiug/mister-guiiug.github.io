@@ -79,7 +79,8 @@ test('à découvrir : hors de l’empreinte de la page, rendu dans chaque langue
   assert.equal(vedetteId, 'miss-alpha');
   for (const p of pages) {
     assert.equal(p.texte.split(JETON_DECOUVRIR).length - 1, p.page === 'accueil' ? 1 : 0, p.chemin);
-    assert.doesNotMatch(p.texte.replace(/<(style|script)[\s\S]*?<\/\1>/g, ''), /class="projecteur"|class="nouveautes/, p.chemin);
+    // Ni le style ni le script n'écrivent `class="…"` : la page entière se lit telle quelle.
+    assert.doesNotMatch(p.texte, /class="projecteur"|class="nouveautes/, p.chemin);
   }
   assert.match(decouvrir.fr, /Coup de projecteur/);
   assert.match(decouvrir.en, /Spotlight/);
