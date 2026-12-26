@@ -19,6 +19,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { CHEMIN_DONNEES, lireActivite } from './activite.mjs';
 import { adressesBureau } from './adresses.mjs';
+import { estNouveaute } from './decouvrir.mjs';
 import { alternatesDe } from './guides.mjs';
 import { PAGES_BUREAU } from './pages-hub.mjs';
 import { TEXTES, choisirProjets, textesDuSite } from './projets.mjs';
@@ -516,6 +517,31 @@ export async function collecter({ compte, socle, soi, jeton, strict }) {
   const pageDeBureau = new Map(bureau.map(b => [b.app.id, b]));
 
   /**
+   * Les dates de « Du nouveau » (decouvrir.mjs) : la création du dépôt de chaque
+   * app, et sa dernière fonction (« feat ») parmi ses cinquante derniers
+   * commits. Une lecture manquée ne coûte que sa ligne : la section est hors de
+   * l'empreinte de la page.
+   */
+  const creation = new Map(depotsPublics.map(d => [d.name, d.created_at?.slice(0, 10)]));
+  const derniereFonction = new Map();
+  let muets = 0;
+  await Promise.all(
+    FAMILY_APPS.map(({ id }) =>
+      enFile(async () => {
+        const commits = await api(`repos/${compte}/${id}/commits?per_page=50`, jeton);
+        const c = commits.find(x => estNouveaute(x.commit?.message));
+        if (c) derniereFonction.set(id, c.commit.committer.date.slice(0, 10));
+      }).catch(() => {
+        muets += 1;
+      })
+    )
+  );
+  console.log(
+    `  · nouveautés : ${derniereFonction.size} date(s) de dernière fonction` +
+      (muets ? `, ${muets} dépôt(s) illisible(s)` : '')
+  );
+
+  /**
    * L'extrait de Mister Contrib (voir activite.mjs). Illisible ou mal formé :
    * l'accueil paraît sans lui, la construction continue.
    */
@@ -555,6 +581,8 @@ export async function collecter({ compte, socle, soi, jeton, strict }) {
     bureau,
     pageDeBureau,
     activite,
+    creation,
+    derniereFonction,
   };
 }
 

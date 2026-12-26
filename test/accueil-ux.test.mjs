@@ -146,7 +146,7 @@ test('recherche : une carte masquée l’est vraiment, malgré son display: flex
 test('recherche : sans accents, chaque mot dans n’importe quel ordre', () => {
   const fonction = nom => new RegExp(`  function ${nom}\\([\\s\\S]*?\\n  }\\n`).exec(CLIENT)[0];
   const ctx = vm.createContext({});
-  vm.runInContext(`${fonction('plie')}${fonction('correspond')}this.plie = plie; this.correspond = correspond;`, ctx);
+  vm.runInContext(`${fonction('plie')}${fonction('contient')}${fonction('correspond')}this.plie = plie; this.correspond = correspond;`, ctx);
   const el = texte => ({ getAttribute: () => texte });
   const cherche = (texte, q) => ctx.correspond(el(texte), 'data-search', ctx.plie(q).split(/\s+/).filter(Boolean));
   assert.equal(cherche('mister mölkky compteur de scores', 'molkky'), true);

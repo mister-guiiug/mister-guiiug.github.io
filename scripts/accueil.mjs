@@ -16,9 +16,12 @@
 import { readFileSync } from 'node:fs';
 import { JETON_ACTIVITE } from './activite.mjs';
 import { ADRESSES, LANGUES, fichierDe } from './adresses.mjs';
+import { ATOUTS, atoutsDe as atoutsDuReleve } from './atouts.mjs';
 import { JETON_CSP } from './csp.mjs';
+import { JETON_DECOUVRIR, NB_NOUVEAUTES, choisirVedette, jourEtMois } from './decouvrir.mjs';
 import { echappe } from './echappe.mjs';
 import { entreeGuide, lienGuideDeCarte, regrouperGuides } from './guides.mjs';
+import { MOTS_CLES, descriptionDuHub } from './mots-cles.mjs';
 import { poserPalettes } from './palette.mjs';
 import { JETONS, entiteEditeur, entiteSite, jsonLdTexte } from './pages-hub.mjs';
 import { MOTIF_ROBOT } from './seo-hub.mjs';
@@ -107,9 +110,6 @@ const donneesStructurees = ({ origine, compte, apps, pageDeBureau, surOrigine },
 // index.html — groupé par catégorie, dans l'ordre du catalogue
 // ---------------------------------------------------------------------------
 
-/** Coup de projecteur éditorial — `null` = première app stable avec image. */
-export const FEATURED_ID = 'miss-contraction';
-
 const maturite = (libellesFr, m) =>
   m === 'stable'
     ? ''
@@ -189,7 +189,7 @@ const visuelMono = nom => {
 };
 
 /** L'icône de l'app, lue dans son manifeste : repli quand og-image manque, avant le monogramme. */
-const visuelIcone = (icone, nom) => `
+const visuelIcone = icone => `
             <span class="visuel visuel-icone" aria-hidden="true">
               <img
                 class="visuel-icone-img"
@@ -200,7 +200,6 @@ const visuelIcone = (icone, nom) => `
                 loading="lazy"
                 decoding="async"
               />
-              <span class="visuel-icone-nom">${echappe(nom)}</span>
             </span>`;
 
 /**
@@ -215,7 +214,21 @@ const lienPrincipal = (ctx, app, texte, attrs) => {
     : lienHorsShell(app.appUrl, texte, attrs);
 };
 
-const carteApp = (ctx, app, featuredId) => {
+/** « Sans compte · Hors ligne », sous la description (voir atouts.mjs). */
+const atoutsHtml = atouts =>
+  atouts.length
+    ? `
+              <p class="atouts">${atouts
+                .map(a => `<span data-i18n="${ATOUTS[a].cle}">${ATOUTS[a].fr}</span>`)
+                .join('')}</p>`
+    : '';
+/** Les mêmes, pour la recherche : « hors ligne » les trouve toutes. */
+const libellesClientAtouts = {
+  fr: { 'sans-compte': 'sans compte', compte: 'compte requis', 'hors-ligne': 'hors ligne' },
+  en: { 'sans-compte': 'no account', compte: 'account needed', 'hors-ligne': 'offline' },
+};
+
+const carteApp = (ctx, app) => {
   const {
     origine,
     pagesParApp,
@@ -235,7 +248,7 @@ const carteApp = (ctx, app, featuredId) => {
   const horsLigne = surOrigine(app.appUrl) && enPanne.some(x => x.startsWith(`${app.id} (`));
   const lienGuide = lienGuideDeCarte(regrouperGuides(pages));
   const plateforme = app.platform === 'desktop' || app.platform === 'extension' ? app.platform : 'web';
-  const aLaUne = featuredId && app.id === featuredId;
+  const atouts = ctx.atoutsDe(app.id);
   const libelleOuvrir = pageDeBureau.has(app.id)
     ? '<span data-i18n="presentation">Présentation</span>'
     : extension
@@ -255,6 +268,8 @@ const carteApp = (ctx, app, featuredId) => {
     app.maturity,
     plateforme,
     extension ? 'firefox extension' : '',
+    ...atouts.map(a => `${libellesClientAtouts.fr[a]} ${libellesClientAtouts.en[a]}`),
+    MOTS_CLES[app.id] ?? '',
     // Chercher « yahtzee » trouve Miss Dice : le titre de ses guides en parle.
     ...pages.map(p => p.titre),
   ]
@@ -263,16 +278,13 @@ const carteApp = (ctx, app, featuredId) => {
   const visuel = apercu
     ? visuelPreview(origine, app.id, app.name, { webp: apercu.webp, icone })
     : icone
-      ? visuelIcone(icone, app.name)
+      ? visuelIcone(icone)
       : visuelMono(app.name);
   const badgeBureau = bureau
     ? ` <span class="badge" data-i18n="badgeDesktop">${echappe('Application de bureau')}</span>`
     : '';
   const badgeExtension = extension
     ? ` <span class="badge" data-i18n="badgeExtension">${echappe('Extension Firefox')}</span>`
-    : '';
-  const badgeUne = aLaUne
-    ? ` <span class="badge badge-une" data-i18n="aLaUne">${echappe('À la une')}</span>`
     : '';
   const badgePanne = horsLigne
     ? ` <span class="badge badge-panne" data-i18n="badgePanne">${echappe('Non vérifiée')}</span>`
@@ -281,19 +293,18 @@ const carteApp = (ctx, app, featuredId) => {
     'carte',
     bureau ? 'carte-bureau' : '',
     extension ? 'carte-extension' : '',
-    aLaUne ? 'carte-une' : '',
     horsLigne ? 'carte-panne' : '',
   ]
     .filter(Boolean)
     .join(' ');
   const rang =
     app.maturity === 'stable' ? '0' : app.maturity === 'beta' ? '1' : '2';
-  return `          <li class="${classes}" data-search="${echappe(recherche)}" data-maturity="${echappe(app.maturity)}" data-platform="${plateforme}" data-cat="${echappe(app.category)}" data-name="${echappe(app.name.toLowerCase())}" data-rang="${rang}">
+  return `          <li class="${classes}" data-search="${echappe(recherche)}" data-maturity="${echappe(app.maturity)}" data-platform="${plateforme}" data-atouts="${atouts.join(' ')}" data-cat="${echappe(app.category)}" data-name="${echappe(app.name.toLowerCase())}" data-rang="${rang}">
             ${lienPrincipal(ctx, app, '', ` class="carte-hit" tabindex="-1" aria-hidden="true"`)}
 ${visuel}
             <div class="corps">
-              <h3><span class="nom">${echappe(app.name)}</span>${maturite(libellesFr, app.maturity)}${badgeBureau}${badgeExtension}${badgeUne}${badgePanne}</h3>
-              <p data-fr="${echappe(app.description)}" data-en="${echappe(app.descriptionEn)}">${echappe(app.description)}</p>${actions}
+              <h3><span class="nom">${echappe(app.name)}</span>${maturite(libellesFr, app.maturity)}${badgeBureau}${badgeExtension}${badgePanne}</h3>
+              <p data-fr="${echappe(app.description)}" data-en="${echappe(app.descriptionEn)}">${echappe(app.description)}</p>${atoutsHtml(atouts)}${actions}
             </div>
           </li>`;
 };
@@ -311,41 +322,75 @@ const sectionsHtml = ctx =>
       return `      <section data-cat-section="${echappe(cat)}" aria-labelledby="cat-${cat}">
         <h2 id="cat-${cat}" data-i18n-cat="${echappe(cat)}">${echappe(ctx.libellesFr.categories?.[cat] ?? cat)}</h2>
         <ul data-grille>
-${dansCat.map(a => carteApp(ctx, a, ctx.featuredId)).join('\n')}
+${dansCat.map(a => carteApp(ctx, a)).join('\n')}
         </ul>
       </section>`;
     })
     .filter(Boolean);
 
-const projecteurHtml = (ctx, featuredApp) => {
-  if (!featuredApp) return '';
-  const { origine, pagesParApp, apercus, iconeParApp, pageDeBureau } = ctx;
-  const apercu = apercus.get(featuredApp.id);
-  const icone = iconeParApp.get(featuredApp.id) ?? null;
-  const featuredPages = pagesParApp.get(featuredApp.id) ?? [];
-  const featuredGuide = lienGuideDeCarte(regrouperGuides(featuredPages));
+const projecteurHtml = (ctx, vedette) => {
+  const { origine, pagesParApp, apercus, iconeParApp } = ctx;
+  const icone = iconeParApp.get(vedette.id) ?? null;
+  const guide = lienGuideDeCarte(regrouperGuides(pagesParApp.get(vedette.id) ?? []));
   return `
-    <aside class="projecteur" aria-labelledby="projecteur-titre">
-      <p class="projecteur-label" id="projecteur-titre" data-i18n="projecteur">Coup de projecteur</p>
-      <div class="projecteur-carte">
-        ${lienPrincipal(ctx, featuredApp, '', ` class="carte-hit" tabindex="-1" aria-hidden="true"`)}
-${
-  apercu
-    ? visuelPreview(origine, featuredApp.id, featuredApp.name, { webp: apercu.webp, icone, prioritaire: true })
-    : icone
-      ? visuelIcone(icone, featuredApp.name)
-      : visuelMono(featuredApp.name)
-}
-        <div class="corps">
-          <h2 class="projecteur-nom">${echappe(featuredApp.name)}</h2>
-          <p data-fr="${echappe(featuredApp.description)}" data-en="${echappe(featuredApp.descriptionEn)}">${echappe(featuredApp.description)}</p>
-          <p class="actions">
-            ${lienPrincipal(ctx, featuredApp, pageDeBureau.has(featuredApp.id) ? '<span data-i18n="presentation">Présentation</span>' : '<span data-i18n="ouvrir">Ouvrir</span>', ' class="action action-ouvrir"')}
-            ${featuredGuide}
-          </p>
-        </div>
-      </div>
-    </aside>`;
+        <div class="projecteur">
+          <p class="projecteur-label" data-i18n="projecteur">Coup de projecteur</p>
+          <div class="projecteur-carte">
+            ${lienPrincipal(ctx, vedette, '', ` class="carte-hit" tabindex="-1" aria-hidden="true"`)}
+${visuelPreview(origine, vedette.id, vedette.name, { webp: apercus.get(vedette.id).webp, icone, prioritaire: true })}
+            <div class="corps">
+              <h3 class="projecteur-nom">${echappe(vedette.name)}</h3>
+              <p data-fr="${echappe(vedette.description)}" data-en="${echappe(vedette.descriptionEn)}">${echappe(vedette.description)}</p>${atoutsHtml(ctx.atoutsDe(vedette.id))}
+              <p class="actions">
+                ${lienPrincipal(ctx, vedette, '<span data-i18n="ouvrir">Ouvrir</span>', ' class="action action-ouvrir"')}
+                ${guide}
+              </p>
+            </div>
+          </div>
+        </div>`;
+};
+
+/** Les apps nées ou enrichies depuis peu : leur icône, leur nom, le jour. */
+const nouveautesHtml = (ctx, liste) => {
+  if (!liste.length) return '';
+  const genre = n => (langue, jour) =>
+    langue === 'en' ? `${n ? 'New' : 'Updated'} · ${jour}` : `${n ? 'Nouvelle' : 'Mise à jour'} · ${jour}`;
+  const lignes = liste.map(({ app, date, nouvelle }) => {
+    const dire = genre(nouvelle);
+    const [fr, en] = LANGUES.map(l => echappe(dire(l, jourEtMois(date, l))));
+    const icone = ctx.iconeParApp.get(app.id) ?? app.iconUrl;
+    const visuel = icone
+      ? `<img class="nouveaute-img" src="${echappe(icone)}" alt="" width="40" height="40" decoding="async" loading="lazy" />`
+      : `<span class="nouveaute-img nouveaute-mono" aria-hidden="true">${echappe([...app.name][0].toUpperCase())}</span>`;
+    return `            <li>${lienPrincipal(
+      ctx,
+      app,
+      `${visuel}<span class="nouveaute-texte"><span class="nouveaute-nom">${echappe(app.name)}</span><span class="nouveaute-date${nouvelle ? ' nouveaute-neuve' : ''}" data-fr="${fr}" data-en="${en}">${fr}</span></span>`,
+      ' class="nouveaute"'
+    )}</li>`;
+  });
+  return `
+        <div class="nouveautes">
+          <p class="projecteur-label" id="nouveautes-titre" data-i18n="nouveautes">Du nouveau</p>
+          <ul class="nouveautes-liste" aria-labelledby="nouveautes-titre">
+${lignes.join('\n')}
+          </ul>
+        </div>`;
+};
+
+/** La section posée à la place de `JETON_DECOUVRIR` (voir decouvrir.mjs). */
+const decouvrirHtml = (ctx, vedette) => {
+  const parId = new Map(ctx.apps.map(a => [a.id, a]));
+  const nouvelles = (ctx.nouveautes ?? [])
+    .filter(n => parId.has(n.id) && n.id !== vedette?.id)
+    .slice(0, NB_NOUVEAUTES)
+    .map(n => ({ ...n, app: parId.get(n.id) }));
+  if (!vedette && !nouvelles.length) return '';
+  return `<section class="decouvrir" id="decouvrir" aria-labelledby="decouvrir-titre">
+        <h2 id="decouvrir-titre" class="sr-only" data-i18n="decouvrir">À découvrir</h2>${
+          vedette ? projecteurHtml(ctx, vedette) : ''
+        }${nouveautesHtml(ctx, nouvelles)}
+      </section>`;
 };
 
 /**
@@ -363,16 +408,16 @@ const constellationHtml = ctx => {
     .slice(0, CONSTELLATION_MAX);
   if (!selection.length) return '';
   const pastilles = selection
-    .map((app, i) => {
+    .map(app => {
       const icone = iconeParApp.get(app.id);
-      const lazy = i >= 4 ? '\n              loading="lazy"' : '';
       const img = `<img
               class="constellation-img"
               src="${echappe(icone)}"
               alt=""
               width="48"
               height="48"
-              decoding="async"${lazy}
+              decoding="async"
+              loading="lazy"
             />`;
       return `        <li class="constellation-item" role="listitem">
           ${lienPrincipal(ctx, app, img, ` class="constellation-lien" aria-label="${echappe(app.name)}"`)}
@@ -534,7 +579,7 @@ ${g.entrees
 const renvoiGuides = (ctx, nbGuides) =>
   nbGuides
     ? `
-      <section class="guides-renvoi" aria-labelledby="guides">
+      <section class="guides-renvoi" data-repere="guides" aria-labelledby="guides">
         <h2 id="guides" data-i18n="guides">Guides pratiques</h2>
         <p class="guides-intro" data-i18n="guidesRenvoi">Les pages de contenu des applications.</p>
         <p class="actions">
@@ -542,22 +587,6 @@ const renvoiGuides = (ctx, nbGuides) =>
         </p>
       </section>`
     : '';
-
-const descriptionFr = (compte, apps) =>
-  `Les applications web installables de ${compte} : ` +
-  apps
-    .slice(0, 6)
-    .map(a => a.name)
-    .join(', ') +
-  ', et les autres.';
-
-const descriptionAnglaise = (compte, apps) =>
-  `Installable web apps by ${compte}: ` +
-  apps
-    .slice(0, 6)
-    .map(a => a.name)
-    .join(', ') +
-  ', and more.';
 
 /**
  * « Mis à jour le … » : la date du dernier VRAI changement de la page, pas celle
@@ -569,16 +598,16 @@ const majFr = `Mis à jour le ${JETONS.majFr}`;
 const majEn = `Updated ${JETONS.majEn}`;
 
 /**
- * « Open source, hébergées en Europe. Aucun compte n'est nécessaire pour
- * commencer. » : deux affirmations fausses ou invérifiables, retirées le
- * 29/09/2026. Les pages sont servies par GitHub Pages, et miss-uwh comme
- * mister-doc demandent un compte. Ne reste que ce qui se vérifie : le code est
- * public, sous licence MIT ; les apps sont gratuites ; elles s'installent
- * depuis le navigateur.
+ * UNE SEULE PHRASE D'INTRODUCTION, et rien que du vérifiable. « Hébergées en
+ * Europe. Aucun compte n'est nécessaire » avait été retiré le 29/09/2026 : les
+ * pages sont servies par GitHub Pages, et miss-uwh comme mister-doc demandent
+ * un compte. Le code est public, sous licence MIT ; les apps sont gratuites ;
+ * elles s'installent depuis le navigateur. Ce qui marche hors ligne ou sans
+ * compte est écrit sur chaque carte (atouts.mjs).
  */
-const confianceFr =
-  "Open source et gratuites, installables sans passer par un magasin d'applications.";
-const confianceEn = 'Open source and free, installable without going through an app store.';
+const chapeauFr =
+  'Des applications gratuites et open source, à ouvrir ou installer depuis le navigateur, sans magasin.';
+const chapeauEn = 'Free, open-source apps to open or install from the browser, with no app store.';
 
 /** Les libellés du script client, en français et en anglais. */
 const libellesClient = ctx => {
@@ -609,11 +638,9 @@ const libellesClient = ctx => {
       guidesRenvoi: `${nbGuides} pages de contenu des applications : méthodes pas à pas, règles et questions fréquentes.`,
       marque: 'GuiiuG',
       titre: `Les applications de ${compte}`,
-      chapeau:
-        "Des applications web à installer depuis le navigateur. Pas de magasin, et la plupart restent utilisables hors ligne.",
+      chapeau: chapeauFr,
       chapeauPwa:
-        "Des applications web, chacune ouverte en dehors de ce catalogue. Pas de magasin, et la plupart restent utilisables hors ligne.",
-      confiance: confianceFr,
+        'Des applications gratuites et open source, sans magasin. Chacune s’ouvre en dehors de ce catalogue.',
       coulisses: 'Dans les coulisses',
       projets: 'Autres projets',
       projetsIntro: 'Des extensions, logiciels et outils open source, en dehors du catalogue.',
@@ -637,18 +664,25 @@ const libellesClient = ctx => {
       recherche: 'Recherche et filtres',
       filtre: 'Rechercher une application',
       filtrePh: 'Rechercher…',
-      sites: 'Pages du parc',
+      sites: 'Navigation',
       siteCatalogue: 'Catalogue',
+      sitesTechniques: 'Côté technique :',
       siteShowroom: 'Showroom',
       siteParc: 'Parc',
       filtreVide: 'Aucune application ne correspond.',
       filtreEffacer: 'Effacer le filtre',
       filtreSuggestions: 'Essayer une catégorie',
       filtresPlus: 'Filtres',
-      enSavoirPlus: 'En savoir plus',
-      enSavoirMoins: 'Réduire',
+      atoutSansCompte: 'Sans compte',
+      atoutCompte: 'Compte requis',
+      atoutHorsLigne: 'Hors ligne',
+      usageFiltre: 'Usage',
+      usageTous: 'Tous',
+      decouvrir: 'À découvrir',
+      nouveautes: 'Du nouveau',
+      navGuides: 'Guides',
+      navCoulisses: 'Coulisses',
       ouvrir: 'Ouvrir',
-      aLaUne: 'À la une',
       plateformeFiltre: 'Plateforme',
       plateformeTous: 'Toutes',
       plateformeWeb: 'PWA',
@@ -679,6 +713,7 @@ const libellesClient = ctx => {
       maturiteFiltre: 'Maturité',
       compte: `${nbApps} applications · ${nbCats} catégories`,
       compteFiltre: '{n} sur ' + nbApps,
+      compteProche: 'Rien d’exact. Résultats proches : {n}',
       maj: majFr,
       // Le titre de la FENÊTRE de l'app installée, et d'elle seule.
       titleCourt: 'GuiiuG',
@@ -695,11 +730,8 @@ const libellesClient = ctx => {
       guidesRenvoi: `${nbGuides} content pages from the apps: step-by-step methods, rules and FAQs${enFrancais}.`,
       marque: 'GuiiuG',
       titre: `Apps by ${compte}`,
-      chapeau:
-        'Web apps you install from the browser. No app store, and most keep working offline.',
-      chapeauPwa:
-        'Web apps, each one opened outside this catalogue. No app store, and most keep working offline.',
-      confiance: confianceEn,
+      chapeau: chapeauEn,
+      chapeauPwa: 'Free, open-source apps, with no app store. Each one opens outside this catalogue.',
       coulisses: 'Behind the scenes',
       projets: 'Other projects',
       projetsIntro: 'Open-source extensions, software and tools outside the catalogue.',
@@ -723,18 +755,25 @@ const libellesClient = ctx => {
       recherche: 'Search and filters',
       filtre: 'Search apps',
       filtrePh: 'Search…',
-      sites: 'Family pages',
+      sites: 'Navigation',
       siteCatalogue: 'Catalogue',
+      sitesTechniques: 'Under the hood:',
       siteShowroom: 'Showroom',
       siteParc: 'Estate',
       filtreVide: 'No apps match.',
       filtreEffacer: 'Clear filter',
       filtreSuggestions: 'Try a category',
       filtresPlus: 'Filters',
-      enSavoirPlus: 'Read more',
-      enSavoirMoins: 'Show less',
+      atoutSansCompte: 'No account',
+      atoutCompte: 'Account needed',
+      atoutHorsLigne: 'Offline',
+      usageFiltre: 'Use',
+      usageTous: 'All',
+      decouvrir: 'Discover',
+      nouveautes: 'What’s new',
+      navGuides: 'Guides',
+      navCoulisses: 'Backstage',
       ouvrir: 'Open',
-      aLaUne: 'Featured',
       plateformeFiltre: 'Platform',
       plateformeTous: 'All',
       plateformeWeb: 'PWA',
@@ -765,6 +804,7 @@ const libellesClient = ctx => {
       maturiteFiltre: 'Maturity',
       compte: `${nbApps} apps · ${nbCats} categories`,
       compteFiltre: '{n} of ' + nbApps,
+      compteProche: 'No exact match. Close results: {n}',
       maj: majEn,
       titleCourt: 'GuiiuG',
       categories: libellesEn.categories,
@@ -798,27 +838,27 @@ const libellesClient = ctx => {
  * @param {object[]} donnees.coulisses    les sites publiés hors catalogue
  * @param {object[]} donnees.projets      les dépôts sans site ni catalogue (voir projets.mjs)
  * @param {Map<string, object[]>} donnees.pagesParSite  nom → pages de contenu
+ * @param {number} [donnees.semaine]      le numéro de la semaine : l'app du projecteur en dépend
+ * @param {{ id: string, date: string, nouvelle: boolean }[]} [donnees.nouveautes]
+ *   voir `nouveautesDuParc` (decouvrir.mjs)
+ * @param {(id: string) => string[]} [donnees.atoutsDe]  les étiquettes d'une app (atouts.mjs)
  * @param {boolean} [donnees.raccourci]  le socle publie `command.js` : la page
  *   charge le raccourci Ctrl+K et l'annonce ; sinon ni module, ni indication
  * @returns {{
  *   html: string,
  *   pages: { page: 'accueil'|'guides', langue: 'fr'|'en', chemin: string, fichier: string, texte: string }[],
- *   description: string, descriptionEn: string, featuredId: string|null, nbSections: number, nbGuides: number
- * }} `html` est l'accueil français ; `pages`, les quatre pages, à écrire
+ *   decouvrir: { fr: string, en: string },
+ *   description: string, descriptionEn: string, vedetteId: string|null, nbSections: number, nbGuides: number
+ * }} `html` est l'accueil français ; `pages`, les quatre pages, à écrire ;
+ *   `decouvrir`, la section à poser sur `JETON_DECOUVRIR` après l'empreinte
  */
 export function rendreAccueil(donnees) {
   const { origine, compte, apps, categories, apercus } = donnees;
   const surOrigine = url => url.startsWith(`${origine}/`);
   const catsAvecApps = categories.filter(cat => apps.some(a => a.category === cat));
 
-  /** Coup de projecteur : FEATURED_ID si valide, sinon première stable avec image. */
-  const featuredApp =
-    (FEATURED_ID ? apps.find(a => a.id === FEATURED_ID) : null) ??
-    apps.find(a => a.maturity === 'stable' && apercus.has(a.id)) ??
-    null;
-  const featuredId = featuredApp?.id ?? null;
-
-  const ctx = { ...donnees, surOrigine, catsAvecApps, featuredId };
+  const vedette = choisirVedette(apps, apercus, donnees.semaine ?? 0);
+  const ctx = { ...donnees, atoutsDe: donnees.atoutsDe ?? atoutsDuReleve, surOrigine, catsAvecApps };
 
   const navCats = catsAvecApps
     .map(
@@ -836,7 +876,7 @@ export function rendreAccueil(donnees) {
     .join('\n');
 
   const sections = sectionsHtml(ctx);
-  const featuredHtml = projecteurHtml(ctx, featuredApp);
+  const decouvrirBrut = decouvrirHtml(ctx, vedette);
   const constellation = constellationHtml(ctx);
 
   const urlsHasard = apps
@@ -852,8 +892,8 @@ export function rendreAccueil(donnees) {
   /** Plusieurs langues : l'introduction anglaise ne dit plus « in French ». */
   const plusieursLangues = languesGuides.size > 1;
 
-  const description = descriptionFr(compte, apps);
-  const descriptionEn = descriptionAnglaise(compte, apps);
+  const description = descriptionDuHub(apps, 'fr');
+  const descriptionEn = descriptionDuHub(apps, 'en');
 
   // Bing SEO/GEO : titre ≥ 50 car. Le <title> reste descriptif, et le reste une
   // fois la page rendue (voir `appliqueTitre`). Le h1 dit lui aussi ce qu'est la
@@ -904,7 +944,6 @@ export function rendreAccueil(donnees) {
       descriptionPage: t.description,
       jsonLd: jsonLdTexte(donneesStructurees(ctx, langue)),
       navCats,
-      featuredHtml,
       constellationHtml: constellation,
       videSuggestions,
       sections,
@@ -935,7 +974,8 @@ export function rendreAccueil(donnees) {
     pages,
     description,
     descriptionEn,
-    featuredId,
+    decouvrir: Object.fromEntries(LANGUES.map(l => [l, traduire(decouvrirBrut, libelles[l], l)])),
+    vedetteId: vedette?.id ?? null,
     nbSections: sections.length,
     nbGuides,
   };
@@ -1056,7 +1096,7 @@ ${css}
  * suit, et le script n'a plus rien à réécrire.
  */
 function enteteHtml(ctx) {
-  const { origine, compte, page, langue, featuredHtml, constellationHtml: constellation = '' } = ctx;
+  const { origine, compte, page, langue, constellationHtml: constellation = '' } = ctx;
   const adresses = ADRESSES[page];
   const lienLangue = (l, nom, drapeau) =>
     `<a href="${origine}${adresses[l]}" hreflang="${l}" lang="${l}" aria-label="${nom}" title="${nom}"${l === langue ? ' aria-current="page"' : ''} data-lien-langue>
@@ -1112,33 +1152,23 @@ function enteteHtml(ctx) {
           </fieldset>
         </div>
       </div>
-
-      <nav class="sites" aria-labelledby="sites-label">
-        <span id="sites-label" class="sr-only" data-i18n="sites">Pages du parc</span>
-        ${lienDePage(ctx, 'accueil', 'Catalogue', `${accueil ? ' aria-current="page"' : ''} data-i18n="siteCatalogue"`)}
-        <a href="${origine}/dev-pwa-config/" data-i18n="siteShowroom">Showroom</a>
-        <a href="${origine}/parc-dashboard/" data-i18n="siteParc">Parc</a>
-      </nav>${
+${
         accueil
           ? `
-
-      <div class="hero-texte">
-        <p class="chapeau" id="chapeau" data-i18n="chapeau">
-          Des applications web à installer depuis le navigateur. Pas de magasin, et la plupart restent utilisables hors ligne.
-        </p>
-        <button type="button" class="chapeau-plus" id="chapeau-plus" data-i18n="enSavoirPlus" aria-expanded="false" aria-controls="chapeau">En savoir plus</button>
-        <p class="confiance" data-i18n="confiance">
-          ${echappe(confianceFr)}
-        </p>
-        <p class="hero-actions">
-          <button type="button" class="chip" id="hasard" data-i18n="hasard">Au hasard</button>
-          <button type="button" class="installer" id="installer" data-i18n="installer" hidden>Installer le catalogue</button>
-        </p>
-        ${JETON_ACTIVITE}
-      </div>
+      <div class="hero">
+        <div class="hero-texte">
+          <p class="chapeau" id="chapeau" data-i18n="chapeau">${echappe(chapeauFr)}</p>
+          <p class="hero-actions">
+            <button type="button" class="chip" id="hasard" data-i18n="hasard">Au hasard</button>
+            <button type="button" class="installer" id="installer" data-i18n="installer" hidden>Installer le catalogue</button>
+          </p>
+        </div>
 ${constellation}
-${featuredHtml}`
-          : ''
+      </div>`
+          : `
+      <nav class="sites" data-i18n-aria="sites" aria-label="Navigation">
+        ${lienDePage(ctx, 'accueil', 'Catalogue', ' data-i18n="siteCatalogue"')}
+      </nav>`
       }
     </header>`;
 }
@@ -1167,6 +1197,12 @@ function piedHtml(ctx) {
       <p>
         <span data-i18n="source">Code source sur</span>
         <a href="https://github.com/${compte}">github.com/${compte}</a>.
+      </p>
+      <p>
+        <span data-i18n="sitesTechniques">Côté technique :</span>
+        <a href="${origine}/dev-pwa-config/" data-i18n="siteShowroom">Showroom</a>
+        ·
+        <a href="${origine}/parc-dashboard/" data-i18n="siteParc">Parc</a>
       </p>
       <p>
         <span data-i18n="sponsorBefore">Ces applications sont gratuites et open source.</span>
@@ -1226,6 +1262,17 @@ function pageHtml(ctx) {
   } = ctx;
   const outils = projets.filter(p => !p.coulisses);
   const infra = projets.filter(p => p.coulisses);
+  // Après les catégories : ce qui n'en est pas une, si la page le montre.
+  const reperes = [
+    [guidesHtml, 'guides', 'navGuides', 'Guides'],
+    [outils.length, 'projets', 'projets', 'Autres projets'],
+    [coulisses.length || infra.length, 'coulisses', 'navCoulisses', 'Coulisses'],
+  ]
+    .filter(([present]) => present)
+    .map(
+      ([, id, cle, libelle]) =>
+        `          <a href="#${id}" data-cat="${id}" class="repere" data-i18n="${cle}">${libelle}</a>`
+    );
   return `${teteHtml(ctx)}
   <body>${enteteHtml(ctx)}
 
@@ -1262,7 +1309,7 @@ function pageHtml(ctx) {
       </div>
       <div class="sommaire-wrap" id="sommaire-wrap">
         <nav class="sommaire" data-i18n-aria="nav" aria-label="Catégories">
-${navCats}
+${[navCats, ...reperes].join('\n')}
         </nav>
       </div>
       <div class="filtres-panel" id="filtres-panel" inert>
@@ -1273,6 +1320,12 @@ ${navCats}
             <button type="button" class="chip" data-maturity-filter="stable" aria-pressed="false" data-i18n-maturity="stable">Stable</button>
             <button type="button" class="chip" data-maturity-filter="alpha" aria-pressed="false" data-i18n-maturity="alpha">Alpha</button>
             <button type="button" class="chip" data-maturity-filter="beta" aria-pressed="false" data-i18n-maturity="beta">Bêta</button>
+          </div>
+          <div class="maturite usage" role="group" data-i18n-aria="usageFiltre" aria-label="Usage">
+            <span class="rail-label" aria-hidden="true" data-i18n="usageFiltre">Usage</span>
+            <button type="button" class="chip" data-usage-filter="" aria-pressed="true" data-i18n="usageTous">Tous</button>
+            <button type="button" class="chip" data-usage-filter="sans-compte" aria-pressed="false" data-i18n="atoutSansCompte">Sans compte</button>
+            <button type="button" class="chip" data-usage-filter="hors-ligne" aria-pressed="false" data-i18n="atoutHorsLigne">Hors ligne</button>
           </div>
           <div class="maturite plateforme" role="group" data-i18n-aria="plateformeFiltre" aria-label="Plateforme">
             <span class="rail-label" aria-hidden="true" data-i18n="plateformeFiltre">Plateforme</span>
@@ -1291,6 +1344,7 @@ ${navCats}
     </search>
 
     <main id="catalogue">
+      ${JETON_DECOUVRIR}
       <p class="compte" id="compte" data-i18n="compte" aria-live="polite">${nbApps} applications · ${nbCats} catégories</p>
       <div class="vide" id="filtre-vide" role="status">
         <p data-i18n="filtreVide">Aucune application ne correspond.</p>
@@ -1309,7 +1363,7 @@ ${guidesHtml}
 ${
   outils.length
     ? `
-      <section class="projets" aria-labelledby="projets">
+      <section class="projets" data-repere="projets" aria-labelledby="projets">
         <h2 id="projets" data-i18n="projets">Autres projets</h2>
         <p class="section-intro" data-i18n="projetsIntro">Des extensions, logiciels et outils open source, en dehors du catalogue.</p>
         <ul>
@@ -1321,7 +1375,7 @@ ${outils.map(carteProjet).join('\n')}
 ${
   coulisses.length || infra.length
     ? `
-      <section class="coulisses" aria-labelledby="coulisses">
+      <section class="coulisses" data-repere="coulisses" aria-labelledby="coulisses">
         <h2 id="coulisses" class="coulisses-titre">
           <span class="ico" aria-hidden="true">
             <svg viewBox="0 0 24 24"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.1-3.1a5.2 5.2 0 0 1-7.4 7.4L6 21a2.1 2.1 0 0 1-3-3l7.4-7.4a5.2 5.2 0 0 1 4.3-4.3z"/></svg>
@@ -1335,6 +1389,7 @@ ${[...coulisses.map(s => carteCoulisse(ctx, s)), ...infra.map(carteProjet)].join
       </section>`
     : ''
 }
+      ${JETON_ACTIVITE}
     </main>
 ${piedHtml(ctx)}
 <script>

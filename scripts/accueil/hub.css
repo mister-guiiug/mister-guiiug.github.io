@@ -229,7 +229,7 @@ html {
  * cases sont opaques : le ciel du fond ne passe pas au travers.
  */
 .activite {
-  margin: 1rem 0 0;
+  margin: 3rem 0 0;
   max-width: 22rem;
 }
 .activite-titre {
@@ -287,7 +287,20 @@ html {
   flex-shrink: 0;
   box-shadow: 0 4px 14px color-mix(in srgb, var(--texte) 12%, transparent);
 }
+/*
+ * LE CATALOGUE D'ABORD. L'en-tête tient en une phrase, et la recherche le suit :
+ * la première carte était à 1 300 px, sous l'activité, les icônes et un
+ * projecteur en pleine largeur (mesuré à 1280x800 le 26/12/2026). Les icônes
+ * occupent désormais la place vide à droite du texte.
+ */
+.hero {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem 2rem;
+}
 .hero-texte {
+  flex: 1 1 20rem;
   min-width: 0;
 }
 /*
@@ -295,19 +308,15 @@ html {
  * cascade, puis dérive très légère. Absent si aucune icône n’a été collectée.
  */
 .constellation {
-  margin: 0.85rem 0 1.35rem;
+  flex: 0 0 auto;
 }
 .constellation-liste {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-start;
-  align-items: center;
-  gap: 0.55rem;
+  display: grid;
+  grid-template-columns: repeat(6, 2.5rem);
+  gap: 0.5rem;
   list-style: none;
   margin: 0;
   padding: 0;
-  /* Annule la grille des ul du catalogue. */
-  grid-template-columns: none;
 }
 .constellation-item {
   --i: 0;
@@ -359,9 +368,9 @@ html {
 }
 .constellation-lien {
   display: block;
-  width: 3rem;
-  height: 3rem;
-  border-radius: 0.85rem;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 0.7rem;
   overflow: hidden;
   box-shadow: 0 4px 14px color-mix(in srgb, var(--texte) 12%, transparent);
   transition: transform 0.15s ease, box-shadow 0.15s ease;
@@ -424,16 +433,10 @@ html {
   text-decoration: underline;
 }
 .chapeau {
-  color: var(--doux);
-  max-width: 42rem;
-  margin: 0 0 0.65rem;
-}
-.confiance {
-  margin: 0 0 0.75rem;
-  max-width: 42rem;
   color: var(--texte);
-  font-size: 0.92rem;
-  font-weight: 500;
+  max-width: 34rem;
+  text-wrap: balance;
+  margin: 0 0 0.65rem;
 }
 .installer {
   display: none;
@@ -632,6 +635,11 @@ html[data-mod='meta'] .filtre-kbd [data-mod='meta'] {
   text-decoration: none;
   font-size: 0.85rem;
 }
+/* Les raccourcis qui ne sont pas des catégories : après un filet, sans fond. */
+.sommaire a.repere {
+  background: transparent;
+  border-style: dashed;
+}
 .sommaire a:hover,
 .sommaire a[aria-current='true'] {
   border-color: var(--lien);
@@ -640,47 +648,112 @@ html[data-mod='meta'] .filtre-kbd [data-mod='meta'] {
 .sommaire a[aria-current='true'] {
   background: color-mix(in srgb, var(--lien) 10%, var(--barre));
 }
-.projecteur {
-  margin: 0 0 2rem;
-  padding: 1.1rem 1.1rem 1.25rem;
-  border: 1px solid var(--bord);
-  border-radius: 1.15rem;
-  background: color-mix(in srgb, var(--lien) 6%, var(--fond-carte));
+/*
+ * À DÉCOUVRIR (scripts/decouvrir.mjs) : l'app de la semaine, et les nouveautés
+ * à côté. Un seul bandeau, bas : il précède le catalogue, il ne le repousse pas.
+ */
+.decouvrir {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+  gap: 1.25rem;
+  margin: 0 0 1.5rem;
+}
+.projecteur,
+.nouveautes {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
 }
 .projecteur-label {
-  margin: 0 0 0.55rem;
-  font-size: 0.85rem;
+  margin: 0 0 0.45rem;
+  font-size: 0.8rem;
   text-transform: uppercase;
   letter-spacing: 0.05em;
   color: var(--doux);
 }
 .projecteur-carte {
   position: relative;
+  flex: 1 1 auto;
   display: grid;
-  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
-  gap: 0;
-  border: 1px solid var(--bord);
+  grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
+  align-items: center;
+  border: 1px solid color-mix(in srgb, var(--lien) 30%, var(--bord));
   border-radius: 1rem;
   overflow: hidden;
-  background: var(--fond-carte);
-}
-.projecteur-carte .visuel {
-  aspect-ratio: auto;
-  min-height: 100%;
+  background: color-mix(in srgb, var(--lien) 6%, var(--fond-carte));
 }
 .projecteur-carte .corps {
-  padding: 1.25rem 1.35rem;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
+  padding: 0.75rem 1rem;
+}
+.projecteur-carte .corps > p:not(.actions, .atouts) {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+  font-size: 0.87rem;
+  line-height: 1.4;
 }
 .projecteur-nom {
-  margin: 0 0 0.4rem;
+  margin: 0 0 0.25rem;
   font-family: "Trebuchet MS", "Segoe UI", ui-sans-serif, system-ui, sans-serif;
-  font-size: 1.35rem;
-  text-transform: none;
+  font-size: 1.2rem;
   letter-spacing: -0.02em;
+  line-height: 1.25;
   color: var(--texte);
+}
+ul.nouveautes-liste {
+  flex: 1 1 auto;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: space-between;
+  gap: 0.3rem;
+}
+.nouveaute {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0.25rem 0.5rem 0.25rem 0.25rem;
+  border: 1px solid var(--bord);
+  border-radius: 0.75rem;
+  background: var(--fond-carte);
+  text-decoration: none;
+}
+.nouveaute:hover {
+  border-color: color-mix(in srgb, var(--lien) 55%, var(--bord));
+}
+.nouveaute-img {
+  flex: 0 0 2rem;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 0.5rem;
+  object-fit: cover;
+}
+.nouveaute-mono {
+  display: grid;
+  place-items: center;
+  background: var(--barre);
+  font-weight: 700;
+}
+.nouveaute-texte {
+  display: flex;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 0.6rem;
+  min-width: 0;
+}
+.nouveaute-nom {
+  color: var(--texte);
+  font-size: 0.87rem;
+  font-weight: 600;
+}
+.nouveaute-date {
+  color: var(--doux);
+  font-size: 0.75rem;
+}
+.nouveaute-neuve {
+  color: var(--beta-fg);
+  font-weight: 600;
 }
 h2 {
   font-size: 1.05rem;
@@ -744,10 +817,18 @@ ul {
 .carte .visuel,
 .projecteur-carte .visuel {
   display: block;
+  flex: none;
   aspect-ratio: 1200 / 630;
   background: var(--bord);
 }
-.visuel-mono {
+/* La vedette prend la hauteur de sa carte. Un rapport imposé l'aurait élargie
+   d'autant, sous le texte. */
+.projecteur-carte .visuel {
+  align-self: stretch;
+  aspect-ratio: auto;
+  min-width: 0;
+}
+.carte .visuel-mono {
   display: grid;
   place-items: center;
   background:
@@ -762,11 +843,9 @@ ul {
   opacity: 0.85;
   line-height: 1;
 }
-.visuel-icone {
+.carte .visuel-icone {
   display: grid;
   place-items: center;
-  gap: 0.55rem;
-  padding: 1.25rem 1rem;
   background:
     radial-gradient(circle at 70% 20%, color-mix(in srgb, var(--lien) 18%, transparent), transparent 50%),
     var(--barre);
@@ -777,11 +856,6 @@ ul {
   border-radius: 1.15rem;
   object-fit: cover;
   box-shadow: 0 0.35rem 1rem color-mix(in srgb, var(--texte) 12%, transparent);
-}
-.visuel-icone-nom {
-  color: var(--doux);
-  font-size: 0.82rem;
-  font-weight: 600;
 }
 /* La couleur vient des palettes : le thème « système » sur un appareil
    sombre gardait la couleur claire, à 2,13:1. */
@@ -802,8 +876,10 @@ ul {
   color: var(--texte);
   font-size: 0.9rem;
 }
-.carte .visuel img,
-.projecteur-carte .visuel img {
+/* Les miniatures seulement : écrite pour toute image, la règle l'emportait sur
+   `.visuel-icone-img` et étirait l'icône d'une extension à toute la carte. */
+.carte .visuel-img,
+.projecteur-carte .visuel-img {
   display: block;
   width: 100%;
   height: 100%;
@@ -811,6 +887,9 @@ ul {
 }
 .carte .corps {
   position: relative;
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
   padding: 1rem 1.1rem 1.15rem;
 }
 .carte h3 {
@@ -833,8 +912,24 @@ ul {
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem 0.85rem;
-  margin-top: 0.75rem;
+  margin-top: 0.6rem;
   font-size: 0.9rem;
+}
+/* Sur une rangée, les liens s'alignent en bas des cartes. */
+.carte .actions {
+  margin-top: auto;
+  padding-top: 0.6rem;
+}
+/* « Sans compte · Hors ligne » (scripts/atouts.mjs). */
+.carte .atouts,
+.projecteur-carte .atouts {
+  margin-top: 0.4rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+.atouts span + span::before {
+  content: '·';
+  margin: 0 0.35rem;
 }
 .action {
   /* 24 px de haut : la cible minimale de WCAG 2.5.8. En ligne, la
@@ -864,14 +959,6 @@ html.js .visuel-img {
 }
 html.js .visuel-img:not(.is-loaded) {
   opacity: 0;
-}
-.badge-une {
-  color: var(--lien);
-  border-color: color-mix(in srgb, var(--lien) 45%, var(--bord));
-  background: color-mix(in srgb, var(--lien) 10%, var(--fond-carte));
-}
-.carte-une {
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--lien) 25%, transparent);
 }
 .vide {
   display: none;
@@ -939,7 +1026,7 @@ a:focus-visible {
  * l'opacité 0,72 : un voile compose une troisième couleur que personne
  * n'a choisie, et en thème clair ses descriptions tombaient à 3,60:1, ses
  * liens à 3,79:1 (4,5 exigé). Relevé par axe le 03/10/2026. La retenue
- * passe désormais par les rôles de la palette : cartes sans fond, nom en
+ * passe désormais par les rôles de la palette : cartes de la couleur du fond, nom en
  * `--doux` (6,61:1 sur le fond clair, 8,22 sur le sombre), liens en
  * `--lien` (6,49 et 9,12).
  */
@@ -948,8 +1035,9 @@ a:focus-visible {
   padding-top: 0.5rem;
   border-top: 1px solid var(--bord);
 }
+/* La couleur du fond, opaque : sans elle, les constellations traversaient le texte. */
 .coulisses .carte {
-  background: transparent;
+  background: var(--fond);
 }
 .coulisses .carte .nom {
   color: var(--doux);
@@ -1263,21 +1351,6 @@ footer p:last-child {
 .sommaire-wrap[data-overflow='1']::after {
   opacity: 1;
 }
-.chapeau {
-  transition: none;
-}
-.chapeau-plus {
-  display: none;
-  appearance: none;
-  margin: 0 0 0.65rem;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--lien);
-  font: inherit;
-  font-weight: 600;
-  cursor: pointer;
-}
 .marque {
   animation: marque-in 0.55s ease both;
 }
@@ -1368,40 +1441,15 @@ footer p:last-child {
   animation-duration: 0.28s;
 }
 @media (max-width: 40rem) {
-  .hero-texte {
-    text-align: center;
-  }
-  .hero-actions {
-    justify-content: center;
-  }
-  .constellation-liste {
-    justify-content: center;
+  /* La liste compacte montre déjà ces icônes, juste dessous. */
+  .constellation {
+    display: none;
   }
   .collant .sommaire-wrap {
     display: none;
   }
   .collant.filtres-ouverts .sommaire-wrap {
     display: block;
-  }
-  .chapeau,
-  .confiance,
-  .activite {
-    margin-left: auto;
-    margin-right: auto;
-  }
-  .chapeau {
-    display: -webkit-box;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
-    overflow: hidden;
-  }
-  .chapeau.is-open {
-    display: block;
-    -webkit-line-clamp: unset;
-    overflow: visible;
-  }
-  .chapeau-plus {
-    display: inline;
   }
   .topbar {
     flex-wrap: wrap;
@@ -1420,17 +1468,17 @@ footer p:last-child {
   h2 {
     margin: 1.6rem 0 0.6rem;
   }
-  /* Une section compacte mesure environ 17rem : l'estimation suit, et la hauteur
+  /* Une section compacte mesure environ 26rem : l'estimation suit, et la hauteur
      de la page ne bondit plus quand une section s'affiche. */
   main > section[data-cat-section] {
-    contain-intrinsic-size: auto 17rem;
+    contain-intrinsic-size: auto 26rem;
   }
   /*
    * EN LISTE COMPACTE. Une carte tient sur une rangée : l'icône de l'app (une
    * <source media> la choisit au lieu de la miniature), son nom et ses
-   * badges, une ligne de description, et « Ouvrir ». Ses guides restent
-   * listés plus bas, dans « Guides pratiques ». Mesuré à 375x812 : la première
-   * carte entre dans le premier écran.
+   * badges, deux lignes de description, ses étiquettes et son guide, et
+   * « Ouvrir ». Une seule ligne coupait les 39 descriptions (mesuré le
+   * 26/12/2026), et le guide n'y était pas.
    */
   main ul {
     gap: 0.5rem;
@@ -1446,6 +1494,7 @@ footer p:last-child {
   .carte .visuel,
   .projecteur-carte .visuel {
     flex: 0 0 3rem;
+    align-self: center;
     width: 3rem;
     height: 3rem;
     min-height: 0;
@@ -1453,18 +1502,11 @@ footer p:last-child {
     border-radius: 0.75rem;
     overflow: hidden;
   }
-  .visuel-icone {
-    padding: 0;
-    gap: 0;
-  }
   .visuel-icone-img {
     width: 100%;
     height: 100%;
     border-radius: 0;
     box-shadow: none;
-  }
-  .visuel-icone-nom {
-    display: none;
   }
   .mono-lettre {
     font-size: 1.4rem;
@@ -1473,15 +1515,14 @@ footer p:last-child {
   .projecteur-carte .corps {
     flex: 1 1 auto;
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-columns: auto minmax(0, 1fr) auto;
     align-items: center;
-    column-gap: 0.6rem;
     min-width: 0;
     padding: 0;
   }
   .carte h3,
   .projecteur-nom {
-    grid-column: 1;
+    grid-column: 1 / 3;
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -1494,48 +1535,86 @@ footer p:last-child {
     margin-left: 0;
     font-size: 0.68rem;
   }
-  .carte .corps > p:not(.actions),
-  .projecteur-carte .corps > p:not(.actions) {
-    grid-column: 1;
+  .carte .corps > p:not(.actions, .atouts),
+  .projecteur-carte .corps > p:not(.actions, .atouts) {
+    /* Toute la largeur, « Ouvrir » étant sur la ligne du nom : à côté du
+       bouton, deux lignes ne suffisaient pas. */
+    grid-column: 1 / 4;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
     overflow: hidden;
-    white-space: nowrap;
-    text-overflow: ellipsis;
     font-size: 0.86rem;
+    line-height: 1.4;
+  }
+  /* Étiquettes et guide partagent une ligne ; « Ouvrir » garde sa colonne. */
+  .carte .atouts,
+  .projecteur-carte .atouts {
+    grid-column: 1;
+    grid-row: 3;
+    margin: 0 0.75rem 0 0;
+    font-size: 0.76rem;
+    line-height: 1.5rem;
   }
   .carte .actions,
   .projecteur-carte .actions {
-    grid-column: 2;
-    grid-row: 1 / span 2;
-    margin: 0;
+    display: contents;
   }
   .carte .action-guide,
-  .carte .action-source,
   .projecteur-carte .action-guide {
+    /* Jusqu'au bord : « Guide (FR) » ne se coupe pas. */
+    grid-column: 2 / 4;
+    grid-row: 3;
+    justify-self: start;
+    font-size: 0.82rem;
+    white-space: nowrap;
+  }
+  .carte .corps:not(:has(.atouts)) .action-guide {
+    grid-column: 1 / 4;
+  }
+  .carte .action-source {
     display: none;
   }
   .carte .action-ouvrir,
   .projecteur-carte .action-ouvrir {
-    min-height: 2.5rem;
-    padding: 0.45rem 0.85rem;
+    grid-column: 3;
+    grid-row: 1;
+    margin-left: 0.6rem;
+    min-height: 2rem;
+    padding: 0.2rem 0.8rem;
     border: 1px solid color-mix(in srgb, var(--lien) 35%, var(--bord));
     border-radius: 999px;
     background: color-mix(in srgb, var(--lien) 10%, var(--fond-carte));
     font-size: 0.9rem;
   }
-  /* Le projecteur se fond dans l'en-tête : une rangée de plus, à peine teintée. */
-  .projecteur {
-    margin: 0.85rem 0 0;
-    padding: 0.55rem 0.7rem 0.6rem;
-    border-radius: 0.9rem;
+  .decouvrir {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.9rem;
+    margin-bottom: 1.1rem;
   }
   .projecteur-label {
     margin: 0 0 0.35rem;
     font-size: 0.72rem;
   }
-  .projecteur-carte {
-    padding: 0;
-    border: 0;
-    background: transparent;
-    overflow: visible;
+  /* Les nouveautés défilent d'un doigt : une rangée, pas quatre. */
+  ul.nouveautes-liste {
+    display: flex;
+    gap: 0.5rem;
+    overflow-x: auto;
+    padding-bottom: 0.25rem;
+    scrollbar-width: thin;
+  }
+  .nouveautes-liste li {
+    flex: 0 0 auto;
+  }
+  .nouveaute {
+    min-height: 2.75rem;
+    padding-right: 0.75rem;
+  }
+  .nouveaute-texte {
+    flex-direction: column;
+  }
+  .nouveaute-texte span {
+    line-height: 1.3;
   }
 }
